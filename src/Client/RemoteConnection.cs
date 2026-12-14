@@ -1,0 +1,157 @@
+using System.Collections.Concurrent;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace MTDesk.Client;
+
+public sealed class RemoteConnection : IDisposable
+{
+    private readonly TcpClient _client;
+    private readonly SslStream _stream;
+    private readonly BlockingCollection<(Msg Type, byte[] Payload)> _outgoing = new();
+    private System.Threading.Timer? _ping;
+    private volatile bool _disposed;
+
+    public event Action<byte[]>? FrameReceived;
+    public event Action<string>? StatusReceived;
+    public event Action<string>? Closed;
+
+    private RemoteConnection(TcpClient client, SslStream stream)
+    {
+        _client = client;
+        _stream = stream;
+    }
+
+    public static async Task<RemoteConnection> ConnectAsync(string host, int port, string password)
+    {
+        var client = new TcpClient(AddressFamily.InterNetwork);
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            try { await client.ConnectAsync(host, port, timeout.Token); }
+            catch (Exception e) when (e is OperationCanceledException or SocketException)
+            {
+                throw new IOException("O PC não respondeu. Confira o IP, a rede, o firewall e se o outro PC está permitindo acesso.");
+            }
+            client.NoDelay = true;
+            client.ReceiveTimeout = client.SendTimeout = 10_000;
+            return await Task.Run(() => Authenticate(client, password));
+        }
+        catch
+        {
+            client.Close();
+            throw;
+        }
+    }
+
+    private static RemoteConnection Authenticate(TcpClient client, string password)
+    {
+        // O certificado é autoassinado. A identidade do outro PC é conferida pela prova de senha,
+        // que inclui o hash do certificado.
+        var stream = new SslStream(client.GetStream(), false, (_, _, _, _) => true);
+
+        (Msg Type, byte[] Payload) hello;
+        try
+        {
+            stream.AuthenticateAsClient(new SslClientAuthenticationOptions
+            {
+                TargetHost = "MTDesk",
+                EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+            });
+            hello = Protocol.Read(stream, Protocol.MaxHandshakeMessage);
+        }
+        catch (Exception e) when (e is IOException or AuthenticationException)
+        {
+            throw new IOException("O outro PC fechou a conexão. Confira se os dois estão na mesma rede e na mesma versão do MTDesk.");
+        }
+        if (hello.Type == Msg.AuthResult) throw Refused(hello.Payload);
+
+        int expected = Protocol.Magic.Length + Protocol.SaltSize + Protocol.NonceSize;
+        if (hello.Type != Msg.Hello || hello.Payload.Length != expected || !hello.Payload.AsSpan(0, 4).SequenceEqual(Protocol.Magic))
+            throw new IOException("O outro lado não é um MTDesk compatível.");
+
+        var certificateHash = stream.RemoteCertificate!.GetCertHash(HashAlgorithmName.SHA256);
+        var salt = hello.Payload[4..(4 + Protocol.SaltSize)];
+        var serverNonce = hello.Payload[(4 + Protocol.SaltSize)..];
+        var clientNonce = RandomNumberGenerator.GetBytes(Protocol.NonceSize);
+        var key = Protocol.DeriveKey(password, salt);
+        Protocol.Write(stream, Msg.Auth,
+            [.. clientNonce, .. Protocol.Proof(key, "client", certificateHash, serverNonce, clientNonce)]);
+
+        var (type, result) = Protocol.Read(stream, Protocol.MaxHandshakeMessage);
+        if (type != Msg.AuthResult || result.Length < 1) throw new IOException("Resposta inesperada.");
+        if (result[0] != (byte)AuthStatus.Ok) throw Refused(result);
+        if (!CryptographicOperations.FixedTimeEquals(
+                result.AsSpan(1), Protocol.Proof(key, "server", certificateHash, clientNonce, serverNonce)))
+            throw new IOException("O outro PC não provou conhecer a senha.");
+
+        return new RemoteConnection(client, stream);
+    }
+
+    private static IOException Refused(byte[] result) => new((result.Length > 0 ? (AuthStatus)result[0] : 0) switch
+    {
+        AuthStatus.WrongPassword => "Senha errada.",
+        AuthStatus.Locked => "Muitas tentativas erradas. Espere 5 minutos.",
+        AuthStatus.Busy => "Já há alguém conectado nesse PC.",
+        _ => "Conexão recusada.",
+    });
+
+    public void Start()
+    {
+        new Thread(ReadLoop) { IsBackground = true, Name = "receive" }.Start();
+        new Thread(WriteLoop) { IsBackground = true, Name = "send" }.Start();
+        _ping = new System.Threading.Timer(_ => Send(Msg.Ping), null, 2000, 2000);
+    }
+
+    public void Send(Msg type, byte[]? payload = null)
+    {
+        if (_disposed) return;
+        try { _outgoing.Add((type, payload ?? [])); }
+        catch (InvalidOperationException) { }
+    }
+
+    private void ReadLoop()
+    {
+        try
+        {
+            while (!_disposed)
+            {
+                var (type, payload) = Protocol.Read(_stream, Protocol.MaxFrameMessage);
+                if (type == Msg.Frame) FrameReceived?.Invoke(payload);
+                else if (type == Msg.Status) StatusReceived?.Invoke(Encoding.UTF8.GetString(payload));
+            }
+        }
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
+        {
+            if (!_disposed) Closed?.Invoke("A conexão com o outro PC caiu ou foi encerrada por ele.");
+        }
+    }
+
+    private void WriteLoop()
+    {
+        try
+        {
+            foreach (var (type, payload) in _outgoing.GetConsumingEnumerable())
+                Protocol.Write(_stream, type, payload);
+        }
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+        finally
+        {
+            _client.Close();
+        }
+    }
+
+    // O socket é fechado pela thread de envio, depois de esvaziar a fila (teclas soltas inclusive).
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _ping?.Dispose();
+        _outgoing.CompleteAdding();
+    }
+}

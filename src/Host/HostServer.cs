@@ -1,0 +1,309 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+
+namespace MTDesk.Host;
+
+public sealed class HostServer : IDisposable
+{
+    private const int FrameIntervalMs = 40;
+    private const int FramesInFlight = 2;
+    private const int HandshakeTimeoutMs = 10_000;
+    private const int SessionTimeoutMs = 15_000;
+
+    private readonly TcpListener _listener;
+    private readonly Func<IPAddress, IPAddress, bool> _isAllowed;
+    private readonly X509Certificate2 _certificate = CreateCertificate();
+    private readonly byte[] _certificateHash;
+    private readonly byte[] _salt = RandomNumberGenerator.GetBytes(Protocol.SaltSize);
+    private readonly byte[] _key;
+    private readonly Lockout _lockout = new();
+    private readonly SemaphoreSlim _handshakes = new(8);
+    private readonly object _sync = new();
+    private readonly HashSet<TcpClient> _clients = new();
+    private TcpClient? _session;
+    private volatile bool _stopped;
+
+    public event Action<IPAddress>? SessionStarted;
+    public event Action? SessionEnded;
+    public event Action<string>? Log;
+
+    public bool HasSession
+    {
+        get { lock (_sync) return _session is not null; }
+    }
+
+    public HostServer(int port, string password, Func<IPAddress, IPAddress, bool> isAllowed)
+    {
+        _isAllowed = isAllowed;
+        _certificateHash = _certificate.GetCertHash(HashAlgorithmName.SHA256);
+        _key = Protocol.DeriveKey(password, _salt);
+        _listener = new TcpListener(IPAddress.Any, port);
+    }
+
+    public void Start()
+    {
+        _listener.Start();
+        new Thread(AcceptLoop) { IsBackground = true, Name = "accept" }.Start();
+    }
+
+    public void DisconnectSession()
+    {
+        lock (_sync) _session?.Close();
+    }
+
+    public void Dispose()
+    {
+        _stopped = true;
+        _listener.Stop();
+        lock (_sync)
+            foreach (var client in _clients) client.Close();
+        _certificate.Dispose();
+    }
+
+    private static X509Certificate2 CreateCertificate()
+    {
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var request = new CertificateRequest("CN=MTDesk", key, HashAlgorithmName.SHA256);
+        using var certificate = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddYears(5));
+        // O SChannel do Windows não aceita chave efêmera, por isso a ida e volta em PFX.
+        return new X509Certificate2(certificate.Export(X509ContentType.Pfx));
+    }
+
+    private void AcceptLoop()
+    {
+        while (!_stopped)
+        {
+            TcpClient client;
+            IPAddress local, remote;
+            try
+            {
+                client = _listener.AcceptTcpClient();
+                local = ((IPEndPoint)client.Client.LocalEndPoint!).Address;
+                remote = ((IPEndPoint)client.Client.RemoteEndPoint!).Address;
+            }
+            catch (Exception e) when (e is SocketException or ObjectDisposedException or InvalidOperationException)
+            {
+                if (_stopped) return;
+                continue;
+            }
+
+            if (!_isAllowed(local, remote))
+            {
+                Log?.Invoke($"Conexão recusada de {remote} (fora da rede escolhida).");
+                client.Close();
+                continue;
+            }
+            if (!_handshakes.Wait(0))
+            {
+                client.Close();
+                continue;
+            }
+            new Thread(() => Handle(client, remote)) { IsBackground = true, Name = "session" }.Start();
+        }
+    }
+
+    private void Handle(TcpClient client, IPAddress address)
+    {
+        bool handshaking = true;
+        bool isSession = false;
+        lock (_sync) _clients.Add(client);
+        try
+        {
+            if (_stopped) return;
+            client.NoDelay = true;
+            client.ReceiveTimeout = client.SendTimeout = HandshakeTimeoutMs;
+            using var stream = new SslStream(client.GetStream());
+
+            // Prazo total: os timeouts do socket não param quem manda um byte por vez.
+            using (new System.Threading.Timer(_ => client.Close(), null, HandshakeTimeoutMs, Timeout.Infinite))
+            {
+                stream.AuthenticateAsServer(new SslServerAuthenticationOptions
+                {
+                    ServerCertificate = _certificate,
+                    EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
+                });
+
+                var proof = Authenticate(stream, address);
+                if (proof is null) return;
+
+                lock (_sync)
+                {
+                    if (_session is null) { _session = client; isSession = true; }
+                }
+                Protocol.Write(stream, Msg.AuthResult,
+                    isSession ? [(byte)AuthStatus.Ok, .. proof] : [(byte)AuthStatus.Busy]);
+                if (!isSession) return;
+            }
+            _handshakes.Release();
+            handshaking = false;
+
+            client.ReceiveTimeout = client.SendTimeout = SessionTimeoutMs;
+            Log?.Invoke($"{address} conectou.");
+            SessionStarted?.Invoke(address);
+            RunSession(client, stream);
+        }
+        catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException
+            or InvalidDataException or InvalidOperationException or AuthenticationException)
+        {
+        }
+        finally
+        {
+            client.Close();
+            if (handshaking) _handshakes.Release();
+            lock (_sync)
+            {
+                _clients.Remove(client);
+                if (isSession) _session = null;
+            }
+            if (isSession)
+            {
+                Log?.Invoke($"{address} desconectou.");
+                SessionEnded?.Invoke();
+            }
+        }
+    }
+
+    // Devolve a prova do servidor se a senha estiver certa; senão responde o motivo e devolve null.
+    private byte[]? Authenticate(Stream stream, IPAddress address)
+    {
+        if (_lockout.IsLocked(address))
+        {
+            Protocol.Write(stream, Msg.AuthResult, [(byte)AuthStatus.Locked]);
+            return null;
+        }
+
+        var serverNonce = RandomNumberGenerator.GetBytes(Protocol.NonceSize);
+        Protocol.Write(stream, Msg.Hello, [.. Protocol.Magic, .. _salt, .. serverNonce]);
+
+        var (type, payload) = Protocol.Read(stream, Protocol.MaxHandshakeMessage);
+        if (type != Msg.Auth || payload.Length != Protocol.NonceSize + Protocol.MacSize) return null;
+        var clientNonce = payload[..Protocol.NonceSize];
+        var proof = payload[Protocol.NonceSize..];
+
+        var status = _lockout.Check(address, () => CryptographicOperations.FixedTimeEquals(
+            proof, Protocol.Proof(_key, "client", _certificateHash, serverNonce, clientNonce)));
+
+        if (status != AuthStatus.Ok)
+        {
+            Log?.Invoke(status == AuthStatus.Locked ? $"{address} está bloqueado." : $"Senha errada vinda de {address}.");
+            Protocol.Write(stream, Msg.AuthResult, [(byte)status]);
+            return null;
+        }
+
+        return Protocol.Proof(_key, "server", _certificateHash, clientNonce, serverNonce);
+    }
+
+    private void RunSession(TcpClient client, Stream stream)
+    {
+        var writeLock = new object();
+        var input = new InputInjector();
+        using var credits = new SemaphoreSlim(FramesInFlight);
+        using var stop = new CancellationTokenSource();
+
+        void Send(Msg type, ReadOnlySpan<byte> payload)
+        {
+            lock (writeLock) Protocol.Write(stream, type, payload);
+        }
+
+        var video = new Thread(() => VideoLoop(client, Send, credits, stop.Token)) { IsBackground = true, Name = "video" };
+        video.Start();
+        try
+        {
+            while (!_stopped)
+            {
+                var (type, p) = Protocol.Read(stream, Protocol.MaxInputMessage);
+                switch (type)
+                {
+                    case Msg.MouseMove when p.Length == 4:
+                        input.MouseMove(U16(p, 0), U16(p, 2));
+                        break;
+                    case Msg.MouseButton when p.Length == 9:
+                        input.MouseMove(U16(p, 5), U16(p, 7));
+                        input.MouseButton((MouseButtons)BinaryPrimitives.ReadInt32LittleEndian(p), p[4] != 0);
+                        break;
+                    case Msg.MouseWheel when p.Length == 7:
+                        input.MouseMove(U16(p, 3), U16(p, 5));
+                        input.Wheel(BinaryPrimitives.ReadInt16LittleEndian(p), p[2] != 0);
+                        break;
+                    case Msg.Key when p.Length == 6:
+                        input.Key(U16(p, 0), U16(p, 2), p[4] != 0, p[5] != 0);
+                        break;
+                    case Msg.FrameAck:
+                        if (credits.CurrentCount < FramesInFlight) credits.Release();
+                        break;
+                    case Msg.Ping:
+                        Send(Msg.Pong, default);
+                        break;
+                    default:
+                        throw new InvalidDataException("Mensagem desconhecida.");
+                }
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+            client.Close();
+            video.Join();
+            input.ReleaseAll();
+        }
+    }
+
+    private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, CancellationToken stop)
+    {
+        using var capture = new ScreenCapture();
+        var clock = new Stopwatch();
+        byte[]? lastHash = null;
+        bool unavailable = false;
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                credits.Wait(stop);
+                clock.Restart();
+
+                byte[]? frame = null;
+                try { frame = capture.Capture(); }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or ArgumentException)
+                {
+                    // O Windows não permite capturar a tela de bloqueio nem o aviso do UAC.
+                    if (!unavailable)
+                        send(Msg.Status, Encoding.UTF8.GetBytes("Tela indisponível (bloqueada ou aviso de administrador)."));
+                    unavailable = true;
+                    stop.WaitHandle.WaitOne(500);
+                }
+
+                var hash = frame is null ? null : SHA256.HashData(frame);
+                if (frame is null || (!unavailable && lastHash is not null && hash!.AsSpan().SequenceEqual(lastHash)))
+                {
+                    credits.Release();
+                }
+                else
+                {
+                    send(Msg.Frame, frame);
+                    lastHash = hash;
+                    unavailable = false;
+                }
+
+                int wait = FrameIntervalMs - (int)clock.ElapsedMilliseconds;
+                if (wait > 0) stop.WaitHandle.WaitOne(wait);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            if (!stop.IsCancellationRequested) Log?.Invoke($"Erro ao enviar a tela: {e.Message}");
+            client.Close();
+        }
+    }
+
+    private delegate void SendMessage(Msg type, ReadOnlySpan<byte> payload);
+
+    private static ushort U16(byte[] data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
+}
