@@ -3,9 +3,63 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="1280" Height="720" WindowState="Maximized" WindowStartupLocation="CenterScreen"
         Style="{StaticResource AppWindow}">
-    <Grid x:Name="Surface" Background="Black">
-        <TextBlock x:Name="Waiting" Text="Aguardando a tela..." HorizontalAlignment="Center" VerticalAlignment="Center" />
-        <Image x:Name="Screen" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-               RenderOptions.BitmapScalingMode="LowQuality" />
-    </Grid>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}"
+                BorderThickness="0,0,0,1" Padding="10,5">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" x:Name="DisconnectButton" Content="Desconectar" Focusable="False"
+                        Background="#B42828" Padding="14,6" />
+                <TextBlock x:Name="DeviceName" DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center"
+                           MinWidth="110" Margin="4,0,0,0" />
+                <StackPanel x:Name="Tools" Orientation="Horizontal" HorizontalAlignment="Center" IsEnabled="False"
+                            ToolTipService.ShowOnDisabled="True">
+                    <ToggleButton x:Name="ScreenTab" Content="Tela" Style="{StaticResource ToolbarTab}" />
+                    <ToggleButton x:Name="ImageTab" Content="Imagem" Style="{StaticResource ToolbarTab}" />
+                    <ToggleButton x:Name="MouseTab" Content="Mouse" Style="{StaticResource ToolbarTab}" />
+                    <ToggleButton x:Name="SoundTab" Content="Som" Style="{StaticResource ToolbarTab}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Popup x:Name="ScreenPopup" PlacementTarget="{Binding ElementName=ScreenTab}"
+               IsOpen="{Binding IsChecked, ElementName=ScreenTab}" Style="{StaticResource ToolbarPopup}">
+            <Border Style="{StaticResource PopupCard}">
+                <StackPanel x:Name="ScreenList" />
+            </Border>
+        </Popup>
+
+        <Popup x:Name="ImagePopup" PlacementTarget="{Binding ElementName=ImageTab}"
+               IsOpen="{Binding IsChecked, ElementName=ImageTab}" Style="{StaticResource ToolbarPopup}">
+            <Border Style="{StaticResource PopupCard}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Caption}" Text="Qualidade da imagem" />
+                    <StackPanel x:Name="QualityList" Orientation="Horizontal" />
+                    <TextBlock Style="{StaticResource Caption}" Text="Resolução" Margin="0,12,0,5" />
+                    <StackPanel x:Name="ScaleList" Orientation="Horizontal" />
+                    <TextBlock Style="{StaticResource Caption}" Text="Quadros por segundo (máximo)" Margin="0,12,0,5" />
+                    <StackPanel x:Name="FpsList" Orientation="Horizontal" />
+                </StackPanel>
+            </Border>
+        </Popup>
+
+        <Popup x:Name="MousePopup" PlacementTarget="{Binding ElementName=MouseTab}"
+               IsOpen="{Binding IsChecked, ElementName=MouseTab}" Style="{StaticResource ToolbarPopup}">
+            <Border Style="{StaticResource PopupCard}">
+                <StackPanel x:Name="CursorList" />
+            </Border>
+        </Popup>
+
+        <Popup x:Name="SoundPopup" PlacementTarget="{Binding ElementName=SoundTab}"
+               IsOpen="{Binding IsChecked, ElementName=SoundTab}" Style="{StaticResource ToolbarPopup}">
+            <Border Style="{StaticResource PopupCard}">
+                <CheckBox x:Name="SoundCheck" Content="Ouvir o som do outro PC" Focusable="False" />
+            </Border>
+        </Popup>
+
+        <Grid x:Name="Surface" Background="Black">
+            <TextBlock x:Name="Waiting" Text="Aguardando a tela..." HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Image x:Name="Screen" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                   RenderOptions.BitmapScalingMode="LowQuality" />
+        </Grid>
+    </DockPanel>
 </Window>

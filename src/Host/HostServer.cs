@@ -13,7 +13,6 @@ namespace MTDesk.Host;
 
 public sealed class HostServer : IDisposable
 {
-    private const int FrameIntervalMs = 40;
     private const int FramesInFlight = 2;
     private const int HandshakeTimeoutMs = 10_000;
     private const int SessionTimeoutMs = 15_000;
@@ -206,15 +205,23 @@ public sealed class HostServer : IDisposable
         var writeLock = new object();
         var input = new InputInjector();
         using var credits = new SemaphoreSlim(FramesInFlight);
-        using var stop = new CancellationTokenSource();
+        // Sem using: a thread do som pode terminar depois da sessão.
+        var stop = new CancellationTokenSource();
 
         void Send(Msg type, ReadOnlySpan<byte> payload)
         {
             lock (writeLock) Protocol.Write(stream, type, payload);
         }
 
-        var video = new Thread(() => VideoLoop(client, Send, credits, stop.Token)) { IsBackground = true, Name = "video" };
+        var options = StreamOptions.Default;
+        Send(Msg.Screens, Encoding.UTF8.GetBytes(ScreenCapture.List()));
+
+        var video = new Thread(() => VideoLoop(client, Send, credits, () => Volatile.Read(ref options), stop.Token))
+        { IsBackground = true, Name = "video" };
+        var sound = new Thread(() => SoundLoop(Send, () => Volatile.Read(ref options).Audio, stop.Token))
+        { IsBackground = true, Name = "som" };
         video.Start();
+        sound.Start();
         try
         {
             while (!_stopped)
@@ -222,6 +229,11 @@ public sealed class HostServer : IDisposable
                 var (type, p) = Protocol.Read(stream, Protocol.MaxInputMessage);
                 switch (type)
                 {
+                    case Msg.Options when p.Length == StreamOptions.Size:
+                        var chosen = StreamOptions.Parse(p);
+                        input.Target = ScreenCapture.BoundsOf(chosen.Screen);
+                        Volatile.Write(ref options, chosen);
+                        break;
                     case Msg.MouseMove when p.Length == 4:
                         input.MouseMove(U16(p, 0), U16(p, 2));
                         break;
@@ -251,12 +263,30 @@ public sealed class HostServer : IDisposable
         {
             stop.Cancel();
             client.Close();
-            video.Join();
             input.ReleaseAll();
+            video.Join();
+            sound.Join(1000); // o driver de áudio não pode segurar o fim da sessão
         }
     }
 
-    private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, CancellationToken stop)
+    private void SoundLoop(SendMessage send, Func<bool> wanted, CancellationToken stop)
+    {
+        while (!stop.WaitHandle.WaitOne(100))
+        {
+            if (!wanted()) continue;
+            try { Audio.Capture(wanted, chunk => send(Msg.Sound, chunk), stop); }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException
+                or IOException or ObjectDisposedException or InvalidOperationException)
+            {
+                if (stop.IsCancellationRequested) return;
+                Log?.Invoke($"Não consegui enviar o som: {e.Message}");
+                stop.WaitHandle.WaitOne(3000);
+            }
+        }
+    }
+
+    private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, Func<StreamOptions> options,
+        CancellationToken stop)
     {
         using var capture = new ScreenCapture();
         var clock = new Stopwatch();
@@ -269,8 +299,9 @@ public sealed class HostServer : IDisposable
                 credits.Wait(stop);
                 clock.Restart();
 
+                var current = options();
                 byte[]? frame = null;
-                try { frame = capture.Capture(); }
+                try { frame = capture.Capture(current); }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or ArgumentException)
                 {
                     // O Windows não permite capturar a tela de bloqueio nem o aviso do UAC.
@@ -292,7 +323,7 @@ public sealed class HostServer : IDisposable
                     unavailable = false;
                 }
 
-                int wait = FrameIntervalMs - (int)clock.ElapsedMilliseconds;
+                int wait = 1000 / current.Fps - (int)clock.ElapsedMilliseconds;
                 if (wait > 0) stop.WaitHandle.WaitOne(wait);
             }
         }

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
@@ -12,32 +13,63 @@ public sealed class ScreenCapture : IDisposable
     private readonly EncoderParameters _parameters = new(1);
     private readonly MemoryStream _stream = new();
     private Bitmap? _bitmap;
+    private Bitmap? _scaled;
+    private int _quality;
 
-    public ScreenCapture(long quality = 65) =>
-        _parameters.Param[0] = new EncoderParameter(Encoder.Quality, quality);
+    // Monitores deste PC, um por linha, com * no principal.
+    public static string List() => string.Join('\n',
+        Screen.AllScreens.Select(s => $"{s.Bounds.Width}x{s.Bounds.Height}{(s.Primary ? "*" : "")}"));
 
-    public byte[] Capture()
+    public static Rectangle BoundsOf(byte screen)
     {
-        var bounds = Screen.PrimaryScreen!.Bounds;
-        if (_bitmap is null || _bitmap.Size != bounds.Size)
-        {
-            _bitmap?.Dispose();
-            _bitmap = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb);
-        }
+        var all = Screen.AllScreens;
+        return screen < all.Length ? all[screen].Bounds : Screen.PrimaryScreen!.Bounds;
+    }
 
-        using (var g = Graphics.FromImage(_bitmap))
+    public byte[] Capture(StreamOptions options)
+    {
+        var bounds = BoundsOf(options.Screen);
+        var bitmap = Sized(ref _bitmap, bounds.Size);
+        using (var g = Graphics.FromImage(bitmap))
         {
             g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
-            DrawCursor(g, bounds.Location);
+            if (options.RemoteCursor) DrawCursor(g, bounds.Location);
+        }
+
+        if (options.Scale < 100)
+        {
+            var size = new Size(bounds.Width * options.Scale / 100, bounds.Height * options.Scale / 100);
+            var scaled = Sized(ref _scaled, size);
+            using var g = Graphics.FromImage(scaled);
+            g.InterpolationMode = InterpolationMode.Bilinear;
+            g.DrawImage(bitmap, new Rectangle(Point.Empty, size));
+            bitmap = scaled;
+        }
+
+        if (_quality != options.Quality)
+        {
+            _quality = options.Quality;
+            _parameters.Param[0]?.Dispose();
+            _parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)_quality);
         }
 
         _stream.SetLength(0);
-        Span<byte> size = stackalloc byte[8];
-        BinaryPrimitives.WriteInt32LittleEndian(size, bounds.Width);
-        BinaryPrimitives.WriteInt32LittleEndian(size[4..], bounds.Height);
-        _stream.Write(size);
-        _bitmap.Save(_stream, _jpeg, _parameters);
+        Span<byte> header = stackalloc byte[8];
+        BinaryPrimitives.WriteInt32LittleEndian(header, bounds.Width);
+        BinaryPrimitives.WriteInt32LittleEndian(header[4..], bounds.Height);
+        _stream.Write(header);
+        bitmap.Save(_stream, _jpeg, _parameters);
         return _stream.ToArray();
+    }
+
+    private static Bitmap Sized(ref Bitmap? bitmap, Size size)
+    {
+        if (bitmap is null || bitmap.Size != size)
+        {
+            bitmap?.Dispose();
+            bitmap = new Bitmap(size.Width, size.Height, PixelFormat.Format24bppRgb);
+        }
+        return bitmap;
     }
 
     private static void DrawCursor(Graphics g, Point origin)
@@ -63,6 +95,7 @@ public sealed class ScreenCapture : IDisposable
     public void Dispose()
     {
         _bitmap?.Dispose();
+        _scaled?.Dispose();
         _parameters.Dispose();
         _stream.Dispose();
     }

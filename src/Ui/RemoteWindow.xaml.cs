@@ -28,6 +28,8 @@ public partial class RemoteWindow : Window
         InitializeComponent();
         WindowTheme.DarkTitleBar(this);
         Title = _title;
+        DeviceName.Text = name;
+        InitializeOptions();
 
         connection.FrameReceived += OnFrame;
         connection.StatusReceived += text => Dispatcher.BeginInvoke(() => Title = $"{_title} - {text}");
@@ -55,6 +57,7 @@ public partial class RemoteWindow : Window
         {
             ComponentDispatcher.ThreadPreprocessMessage -= OnKeyboard;
             ReleaseAll();
+            StopSound();
             _connection.Dispose();
         };
     }

@@ -1,4 +1,3 @@
-using System.Net.NetworkInformation;
 using System.Net.Sockets;
 
 namespace MTDesk.Client;
@@ -12,7 +11,7 @@ public sealed class Device
     public string ProtectedPassword { get; set; } = "";
 }
 
-public enum DeviceStatus { Checking, Online, NoAccess, Offline }
+public enum DeviceStatus { Checking, Online, Offline }
 
 public static class DeviceProbe
 {
@@ -27,26 +26,9 @@ public static class DeviceProbe
             await client.ConnectAsync(address, port, timeout.Token);
             return DeviceStatus.Online;
         }
-        catch (SocketException e) when (e.SocketErrorCode == SocketError.ConnectionRefused)
-        {
-            return DeviceStatus.NoAccess;
-        }
         catch (Exception e) when (e is SocketException or OperationCanceledException or ArgumentException)
         {
-            return await PingAsync(address) ? DeviceStatus.NoAccess : DeviceStatus.Offline;
-        }
-    }
-
-    private static async Task<bool> PingAsync(string address)
-    {
-        try
-        {
-            using var ping = new Ping();
-            return (await ping.SendPingAsync(address, TimeoutMs)).Status == IPStatus.Success;
-        }
-        catch (Exception e) when (e is PingException or SocketException or ArgumentException or InvalidOperationException)
-        {
-            return false;
+            return DeviceStatus.Offline;
         }
     }
 }

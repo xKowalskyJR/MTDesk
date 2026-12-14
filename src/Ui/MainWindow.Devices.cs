@@ -30,7 +30,6 @@ public sealed class DeviceRow(Device device) : INotifyPropertyChanged
     public string StatusText => _status switch
     {
         DeviceStatus.Online => "Online",
-        DeviceStatus.NoAccess => "Ligado, sem acesso",
         DeviceStatus.Offline => "Offline",
         _ => "Verificando...",
     };
@@ -38,7 +37,6 @@ public sealed class DeviceRow(Device device) : INotifyPropertyChanged
     public Brush Color => _status switch
     {
         DeviceStatus.Online => Brushes.LimeGreen,
-        DeviceStatus.NoAccess => Brushes.Orange,
         DeviceStatus.Offline => Brushes.IndianRed,
         _ => Brushes.Gray,
     };

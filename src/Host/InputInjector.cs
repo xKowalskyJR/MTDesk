@@ -1,3 +1,4 @@
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -5,14 +6,25 @@ namespace MTDesk.Host;
 
 public sealed class InputInjector
 {
-    private const uint MOVE = 0x0001, ABSOLUTE = 0x8000, WHEEL = 0x0800, HWHEEL = 0x1000;
+    private const uint MOVE = 0x0001, ABSOLUTE = 0x8000, VIRTUALDESK = 0x4000, WHEEL = 0x0800, HWHEEL = 0x1000;
     private const uint KEY_EXTENDED = 0x0001, KEY_UP = 0x0002, KEY_SCANCODE = 0x0008;
     private const ushort VK_PAUSE = 0x13, VK_NUMLOCK = 0x90;
 
     private readonly HashSet<MouseButtons> _buttons = new();
     private readonly HashSet<(ushort Vk, ushort Scan, bool Extended)> _keys = new();
 
-    public void MouseMove(ushort x, ushort y) => SendMouse(MOVE | ABSOLUTE, x, y, 0);
+    // Monitor que quem controla está vendo.
+    public Rectangle Target { get; set; } = Screen.PrimaryScreen!.Bounds;
+
+    // x e y vão de 0 a 65535 dentro do monitor escolhido; o Windows espera a posição na área de todos eles.
+    public void MouseMove(ushort x, ushort y)
+    {
+        var all = SystemInformation.VirtualScreen;
+        double left = Target.X + x / 65535.0 * (Target.Width - 1) - all.X;
+        double top = Target.Y + y / 65535.0 * (Target.Height - 1) - all.Y;
+        SendMouse(MOVE | ABSOLUTE | VIRTUALDESK,
+            (int)Math.Round(left * 65535 / (all.Width - 1)), (int)Math.Round(top * 65535 / (all.Height - 1)), 0);
+    }
 
     public void MouseButton(MouseButtons button, bool down)
     {

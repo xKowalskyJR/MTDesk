@@ -10,7 +10,9 @@ Baixe o `MTDesk.exe` em [Releases](../../releases) e deixe nos dois PCs, numa pa
 
 No PC que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou um IP seu em outra rede), vá na aba "Este PC", crie uma senha de pelo menos 8 caracteres e clique em "Permitir acesso". Libere no firewall quando ele perguntar.
 
-No outro, na aba "Meus PCs", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no PC. A lista mostra quem está online, quem está ligado sem acesso liberado e quem está offline.
+No outro, na aba "Meus PCs", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no PC. A lista mostra quem está online e quem está offline.
+
+Em cima da tela remota ficam as opções: qual monitor ver, qualidade, resolução e quadros por segundo, mostrar ou não o cursor do outro PC e ouvir o som dele.
 
 Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele também procura versão nova no GitHub e se atualiza.
 
@@ -18,7 +20,7 @@ Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele tam
 
 - Não controla a tela de bloqueio nem o aviso de administrador (UAC).
 - Em janela aberta como administrador, mouse e teclado só funcionam se o MTDesk do outro lado também estiver como administrador.
-- Só mostra o monitor principal e não tem áudio.
+- Mostra um monitor por vez.
 - A imagem vai em JPEG, então pra jogar não serve.
 
 ## Sobre segurança
@@ -31,7 +33,7 @@ Mesmo assim:
 
 - Use senha longa. Alguém que se meta no meio da conexão não consegue entrar, mas consegue guardar a tentativa e ficar tentando adivinhar a senha depois.
 - Não abra a porta no roteador pra internet. Foi feito pra VPN ou rede local.
-- Quem tem a senha mexe no PC como se estivesse sentado na frente dele.
+- Quem tem a senha mexe no PC como se estivesse sentado na frente dele, e pode ouvir o que estiver tocando.
 
 ## Compilando
 

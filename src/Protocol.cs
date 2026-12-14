@@ -13,6 +13,8 @@ public enum Msg : byte
     Frame = 10,
     Status = 11,
     Pong = 12,
+    Screens = 13,
+    Sound = 14,
 
     MouseMove = 20,
     MouseButton = 21,
@@ -20,6 +22,7 @@ public enum Msg : byte
     Key = 23,
     FrameAck = 24,
     Ping = 25,
+    Options = 26,
 }
 
 public enum AuthStatus : byte { Ok = 0, WrongPassword = 1, Locked = 2, Busy = 3 }
