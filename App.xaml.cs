@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using MTDesk.Host;
 using MTDesk.Ui;
+using AdminMode = MTDesk.Host.AdminMode;
 
 namespace MTDesk;
 
@@ -15,7 +16,33 @@ public partial class App : Application
         base.OnStartup(e);
         WaitForPreviousVersion(e.Args);
 
-        _show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MTDesk.Show", out bool first);
+        if (e.Args.Contains(AdminMode.InstallArgument))
+        {
+            try { AdminMode.Install(); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
+                or System.ComponentModel.Win32Exception)
+            {
+                Log.Write($"modo administrador: {error}");
+                Dialog.Warn(null, "Não consegui ativar o modo administrador", error.Message);
+            }
+            Shutdown();
+            return;
+        }
+        if (AdminMode.TryOpenInstalled())
+        {
+            Shutdown();
+            return;
+        }
+        AdminMode.UseProtectedData();
+
+        bool first;
+        try { _show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\MTDesk.Show", out first); }
+        catch (UnauthorizedAccessException)
+        {
+            // Já há um MTDesk como administrador aberto.
+            Shutdown();
+            return;
+        }
         if (!first)
         {
             _show.Set();
@@ -28,7 +55,7 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             Log.Write(args.Exception.ToString());
-            MessageBox.Show(args.Exception.Message, "MTDesk", MessageBoxButton.OK, MessageBoxImage.Error);
+            Dialog.Warn(null, "Algo deu errado", args.Exception.Message);
             args.Handled = true;
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Write(args.ExceptionObject.ToString() ?? "erro");

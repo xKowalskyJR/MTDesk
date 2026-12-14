@@ -58,12 +58,12 @@ public sealed class Updater
     }
 
     // Baixa, confere a assinatura e a versão, e só então troca o executável.
-    public async Task InstallAsync(Release release, string target)
+    public async Task InstallAsync(Release release, string target, IProgress<(long Done, long? Total)>? progress = null)
     {
         var download = target + ".new";
         try
         {
-            await DownloadAsync(release.Executable, download);
+            await DownloadAsync(release.Executable, download, progress);
             var signature = await _http.GetByteArrayAsync(release.Signature);
 
             if (!VerifySignature(download, signature))
@@ -90,6 +90,10 @@ public sealed class Updater
         }
     }
 
+    // Falhas de rede, disco ou de um arquivo inválido; o resto é erro do programa.
+    public static bool IsExpected(Exception e) => e is HttpRequestException or TaskCanceledException or IOException
+        or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException;
+
     public static void Restart(bool autostart)
     {
         var info = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
@@ -114,7 +118,7 @@ public sealed class Updater
         return key.VerifyData(stream, signature, HashAlgorithmName.SHA256);
     }
 
-    private async Task DownloadAsync(Uri url, string path)
+    private async Task DownloadAsync(Uri url, string path, IProgress<(long, long?)>? progress)
     {
         using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
         response.EnsureSuccessStatusCode();
@@ -129,6 +133,7 @@ public sealed class Updater
             total += read;
             if (total > MaxDownload) throw new InvalidDataException("Arquivo de atualização grande demais.");
             await file.WriteAsync(buffer.AsMemory(0, read));
+            progress?.Report((total, response.Content.Headers.ContentLength));
         }
     }
 

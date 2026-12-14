@@ -31,7 +31,7 @@ public partial class DeviceWindow : Window
     {
         if (AddressInput.Text.Trim().Length == 0 || PasswordInput.Password.Length == 0)
         {
-            MessageBox.Show(this, "Preencha o IP e a senha.", "MTDesk", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialog.Warn(this, "Faltam dados", "Preencha o IP e a senha.");
             return;
         }
         DialogResult = true;

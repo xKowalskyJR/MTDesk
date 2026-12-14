@@ -1,53 +1,87 @@
 <Window x:Class="MTDesk.Ui.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="MTDesk" Width="500" Height="660" ResizeMode="CanMinimize"
+        Title="MTDesk" Width="480" Height="720" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}">
-    <Grid Margin="20">
+    <Grid Margin="20,16,20,14">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="0,0,0,16">
-            <Border DockPanel.Dock="Right" Background="{StaticResource Surface}" CornerRadius="9" Padding="3">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="DevicesTab" Content="Meus PCs" Style="{StaticResource Tab}" IsChecked="True" />
-                    <RadioButton x:Name="HostTab" Content="Este PC" Style="{StaticResource Tab}" />
-                </StackPanel>
+        <StackPanel Orientation="Horizontal">
+            <Border Width="42" Height="42" CornerRadius="12" Background="{StaticResource Accent}">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="21" Foreground="White" />
             </Border>
-            <TextBlock Text="MTDesk" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center" />
-        </DockPanel>
+            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="MTDesk" FontSize="20" FontWeight="SemiBold" />
+                <TextBlock Text="Controle remoto entre os seus PCs" Foreground="{StaticResource Muted}" FontSize="12" />
+            </StackPanel>
+        </StackPanel>
 
-        <DockPanel x:Name="DevicesPage" Grid.Row="1">
-            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                <TextBlock x:Name="Hint" Style="{StaticResource Caption}" Text="Dê dois cliques em um PC para conectar." />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" x:Name="ConnectButton" Content="Conectar" Style="{StaticResource Primary}" />
-                    <StackPanel Orientation="Horizontal">
-                        <Button x:Name="AddButton" Content="Adicionar" Margin="0,0,8,0" />
-                        <Button x:Name="EditButton" Content="Editar" Margin="0,0,8,0" />
-                        <Button x:Name="RemoveButton" Content="Remover" />
+        <Border Grid.Row="1" Background="{StaticResource Surface}" CornerRadius="11" Padding="4" Margin="0,16">
+            <UniformGrid Rows="1">
+                <RadioButton x:Name="DevicesTab" Style="{StaticResource Tab}" IsChecked="True">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE977;" Margin="0,0,8,0" />
+                        <TextBlock Text="Meus PCs" />
                     </StackPanel>
+                </RadioButton>
+                <RadioButton x:Name="HostTab" Style="{StaticResource Tab}">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72E;" Margin="0,0,8,0" />
+                        <TextBlock Text="Este PC" />
+                    </StackPanel>
+                </RadioButton>
+            </UniformGrid>
+        </Border>
+
+        <DockPanel x:Name="DevicesPage" Grid.Row="2">
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                <TextBlock x:Name="Hint" Style="{StaticResource Caption}" HorizontalAlignment="Center"
+                           Text="Dê dois cliques em um PC para conectar." />
+                <DockPanel>
+                    <Button x:Name="RemoveButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Remover">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" />
+                    </Button>
+                    <Button x:Name="EditButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Editar" Margin="0,0,8,0">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE70F;" />
+                    </Button>
+                    <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Adicionar PC" Margin="0,0,8,0">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE710;" />
+                    </Button>
+                    <Button x:Name="ConnectButton" Content="Conectar" Style="{StaticResource Primary}" Margin="0,0,10,0" />
                 </DockPanel>
             </StackPanel>
             <Grid>
-                <TextBlock x:Name="EmptyText" Text="Nenhum PC salvo ainda." Foreground="{StaticResource Muted}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <StackPanel x:Name="EmptyText" VerticalAlignment="Center">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="46" Foreground="{StaticResource Border}" />
+                    <TextBlock Text="Nenhum PC salvo ainda" FontSize="15" HorizontalAlignment="Center" Margin="0,12,0,4" />
+                    <TextBlock Text="Use o botão + para adicionar o primeiro." Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                </StackPanel>
                 <ListBox x:Name="DeviceList" Background="Transparent" BorderThickness="0"
                          ItemContainerStyle="{StaticResource DeviceItem}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                         <DataTemplate>
                             <DockPanel>
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <Ellipse Width="9" Height="9" Fill="{Binding Color}" />
-                                    <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource Muted}" Margin="7,0,0,0" />
-                                </StackPanel>
-                                <StackPanel>
-                                    <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Address}" Foreground="{StaticResource Muted}" />
+                                <Border DockPanel.Dock="Left" Width="40" Height="40" CornerRadius="10"
+                                        Background="{StaticResource Background}" Margin="0,0,12,0">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="18"
+                                               Foreground="{StaticResource Accent}" />
+                                </Border>
+                                <Border DockPanel.Dock="Right" Background="{StaticResource Background}" CornerRadius="12"
+                                        Padding="10,4" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="{Binding Color}" />
+                                        <TextBlock Text="{Binding StatusText}" FontSize="12" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Address}" FontSize="12" Foreground="{StaticResource Muted}" />
                                 </StackPanel>
                             </DockPanel>
                         </DataTemplate>
@@ -56,36 +90,56 @@
             </Grid>
         </DockPanel>
 
-        <DockPanel x:Name="HostPage" Grid.Row="1" Visibility="Collapsed">
+        <DockPanel x:Name="HostPage" Grid.Row="2" Visibility="Collapsed">
             <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" x:Name="NetworkButton" Content="Trocar rede" VerticalAlignment="Center" />
-                    <TextBlock x:Name="NetworkText" VerticalAlignment="Center" LineHeight="20" />
-                </DockPanel>
+                <StackPanel>
+                    <TextBlock x:Name="NetworkText" Style="{StaticResource Caption}" />
+                    <DockPanel>
+                        <Button x:Name="NetworkButton" DockPanel.Dock="Right" Content="Trocar rede" Padding="12,6" />
+                        <Button x:Name="CopyButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Copiar IP" Margin="0,0,8,0">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE8C8;" />
+                        </Button>
+                        <TextBlock x:Name="AddressText" Text="-" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
             </Border>
 
-            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,12,0,0">
+            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,10,0,0">
                 <StackPanel>
                     <TextBlock x:Name="PasswordCaption" Style="{StaticResource Caption}" />
                     <PasswordBox x:Name="PasswordInput" />
-                    <CheckBox x:Name="StartupCheck" Content="Iniciar com o Windows já permitindo acesso" Margin="0,14" />
-                    <Button x:Name="AllowButton" Content="Permitir acesso" Style="{StaticResource Primary}" Padding="16,11" />
-                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <CheckBox x:Name="StartupCheck" Content="Iniciar com o Windows já permitindo acesso" Margin="0,14,0,0" />
+                    <CheckBox x:Name="AdminCheck" Content="Controlar programas de administrador" Margin="0,10,0,0"
+                              ToolTip="Necessário para o mouse funcionar no Gerenciador de Tarefas e afins." />
+                    <Button x:Name="AllowButton" Content="Permitir acesso" Style="{StaticResource Primary}" Padding="16,11" Margin="0,16,0,0" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
                         <Ellipse x:Name="StatusDot" Width="9" Height="9" />
                         <TextBlock x:Name="StatusText" Margin="7,0,0,0" />
                     </StackPanel>
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,12,0,0" Padding="6">
-                <ListBox x:Name="LogList" Background="Transparent" BorderThickness="0"
-                         Foreground="{StaticResource Muted}" />
+            <Border Style="{StaticResource Card}" Margin="0,10,0,0" Padding="12,10">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caption}" Text="Atividade" />
+                    <ListBox x:Name="LogList" Background="Transparent" BorderThickness="0" FontSize="12"
+                             Foreground="{StaticResource Muted}" />
+                </DockPanel>
             </Border>
         </DockPanel>
 
-        <DockPanel Grid.Row="2" Margin="0,14,0,0">
-            <Button DockPanel.Dock="Right" x:Name="UpdateButton" Content="Verificar atualizações" Padding="12,6" />
-            <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+        <DockPanel Grid.Row="3" Margin="0,12,0,0" Height="28">
+            <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Padding="10,5">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE895;" Margin="0,0,7,0" />
+                    <TextBlock Text="Verificar atualizações" FontSize="12" />
+                </StackPanel>
+            </Button>
+            <StackPanel x:Name="CheckingPanel" DockPanel.Dock="Right" VerticalAlignment="Center" Width="170" Visibility="Collapsed">
+                <TextBlock Text="Procurando atualização..." FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,4" />
+                <ProgressBar IsIndeterminate="True" Height="4" />
+            </StackPanel>
+            <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" />
         </DockPanel>
     </Grid>
 </Window>

@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -36,8 +35,11 @@ public partial class MainWindow : Window
 
         VersionText.Text = $"Versão {Updater.CurrentVersion}";
         PasswordCaption.Text = $"Senha (mínimo {Protocol.MinPasswordLength} caracteres)";
-        NetworkText.Text = "Rede: procurando...";
+        NetworkText.Text = "Procurando rede...";
         ShowServerState(on: false);
+
+        AdminCheck.IsChecked = AdminMode.Active;
+        AdminCheck.Click += (_, _) => ToggleAdminMode();
 
         _loading = true;
         StartupCheck.IsChecked = _settings.StartWithWindows;
@@ -56,6 +58,7 @@ public partial class MainWindow : Window
         };
         NetworkButton.Click += async (_, _) => await ChooseNetworkAsync();
         StartupCheck.Click += async (_, _) => await OnStartupChangedAsync();
+        CopyButton.Click += (_, _) => CopyAddress();
         UpdateButton.Click += async (_, _) => await CheckForUpdatesAsync(manual: true);
 
         _networkTimer.Tick += async (_, _) => await RefreshNetworkAsync();
@@ -113,8 +116,8 @@ public partial class MainWindow : Window
     private void ShowServerState(bool on)
     {
         PasswordInput.IsEnabled = NetworkButton.IsEnabled = !on;
-        AllowButton.Content = on ? "Parar" : "Permitir acesso";
-        StatusText.Text = on ? "Aguardando conexão." : "Acesso desligado.";
+        AllowButton.Content = on ? "Parar de permitir" : "Permitir acesso";
+        StatusText.Text = on ? "Aguardando conexão" : "Acesso desligado";
         StatusDot.Fill = on ? Brushes.LimeGreen : Brushes.Gray;
     }
 
@@ -158,13 +161,16 @@ public partial class MainWindow : Window
     {
         if (_settings.Network is not { } mode)
         {
-            NetworkText.Text = "Rede: não escolhida";
+            NetworkText.Text = "Nenhuma rede escolhida";
+            AddressText.Text = "-";
             return;
         }
         var address = mode == NetworkMode.Custom
             ? addresses.FirstOrDefault(a => a.Address.ToString() == _settings.CustomAddress)?.Address
             : Network.FindVpnAddress(mode, addresses);
-        NetworkText.Text = $"Rede: {Network.Name(mode)}\nIP deste PC: {address?.ToString() ?? "rede não encontrada"}";
+        NetworkText.Text = address is null ? $"{Network.Name(mode)}: rede não encontrada" : $"IP deste PC na rede {Network.Name(mode)}";
+        AddressText.Text = address?.ToString() ?? "-";
+        CopyButton.IsEnabled = address is not null;
     }
 
     private async Task OnStartupChangedAsync()
@@ -209,10 +215,45 @@ public partial class MainWindow : Window
         }
     }
 
+    private void ToggleAdminMode()
+    {
+        bool enable = AdminCheck.IsChecked == true;
+        bool confirmed = enable
+            ? Dialog.Confirm(this, "Controlar programas de administrador?",
+                "O MTDesk vai ser instalado em Arquivos de Programas e abrir sempre como administrador. " +
+                "Quem tiver a senha passa a ter controle de administrador deste PC.", "Ativar", "Cancelar")
+            : Dialog.Confirm(this, "Desligar o modo administrador?",
+                "Programas de administrador, como o Gerenciador de Tarefas, deixam de aceitar o mouse remoto.",
+                "Desligar", "Cancelar");
+
+        if (confirmed && enable && AdminMode.RequestInstall())
+        {
+            Close(); // o processo elevado espera este sair
+            return;
+        }
+        if (confirmed && !enable)
+        {
+            var source = AdminMode.Uninstall();
+            Dialog.Info(this, "Modo administrador desligado", $"Abra o MTDesk de novo por aqui:\n{source}");
+            Close();
+            return;
+        }
+        AdminCheck.IsChecked = !enable;
+    }
+
     private void ApplyStartup(bool enabled)
     {
-        try { Startup.Set(enabled); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        try
+        {
+            if (AdminMode.Active)
+            {
+                Startup.Set(false);
+                AdminMode.SetStartup(enabled);
+            }
+            else Startup.Set(enabled);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException
+            or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             AddLog($"Não consegui mudar a inicialização do Windows: {e.Message}");
         }
@@ -294,46 +335,57 @@ public partial class MainWindow : Window
         if (_updating) return;
         if (!_updater.IsConfigured)
         {
-            if (manual) Inform("Esta compilação não tem um repositório de atualização configurado.");
+            if (manual) Dialog.Info(this, "Sem atualização automática", "Esta compilação não tem um repositório configurado.");
             return;
         }
 
         _updating = true;
-        UpdateButton.IsEnabled = false;
+        ShowChecking(true);
         try
         {
             Log.Step("verificando atualização");
             var release = await Task.Run(_updater.CheckAsync);
             Log.Step("atualização verificada");
+            ShowChecking(false);
             if (release is null)
             {
-                if (manual) Inform("Você já está na versão mais recente.");
+                if (manual) Dialog.Info(this, "Tudo em dia", $"Você já está na versão mais recente ({Updater.CurrentVersion}).");
                 return;
             }
 
             // Iniciado junto com o Windows não há ninguém para responder, então instala direto.
-            bool unattended = _autostart && !manual;
-            if (!unattended && MessageBox.Show(this, $"A versão {release.Version} está disponível. Atualizar agora?",
-                    "MTDesk", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-            if (unattended && _server?.HasSession == true) return;
+            if (_autostart && !manual)
+            {
+                if (_server?.HasSession == true) return;
+                await Task.Run(() => _updater.InstallAsync(release, Environment.ProcessPath!));
+            }
+            else if (new UpdateWindow(_updater, release) { Owner = this }.ShowDialog() != true) return;
 
-            UpdateButton.Content = "Baixando...";
-            await Task.Run(() => _updater.InstallAsync(release, Environment.ProcessPath!));
             StopServer();
             Updater.Restart(_autostart);
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException
-            or UnauthorizedAccessException or InvalidDataException or JsonException or KeyNotFoundException)
+        catch (Exception e) when (Updater.IsExpected(e))
         {
-            if (manual) Warn($"Não foi possível atualizar: {e.Message}");
+            if (manual) Dialog.Warn(this, "Não consegui verificar atualizações", e.Message);
             else AddLog($"Não foi possível verificar atualizações: {e.Message}");
         }
         finally
         {
             _updating = false;
-            UpdateButton.IsEnabled = true;
-            UpdateButton.Content = "Verificar atualizações";
+            ShowChecking(false);
         }
+    }
+
+    private void ShowChecking(bool checking)
+    {
+        UpdateButton.Visibility = checking ? Visibility.Collapsed : Visibility.Visible;
+        CheckingPanel.Visibility = checking ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void CopyAddress()
+    {
+        try { Clipboard.SetText(AddressText.Text); }
+        catch (COMException) { } // outro programa está usando a área de transferência
     }
 
     private void AddLog(string text)
@@ -343,11 +395,7 @@ public partial class MainWindow : Window
         while (LogList.Items.Count > 100) LogList.Items.RemoveAt(LogList.Items.Count - 1);
     }
 
-    private void Inform(string message) =>
-        MessageBox.Show(this, message, "MTDesk", MessageBoxButton.OK, MessageBoxImage.Information);
-
-    private void Warn(string message) =>
-        MessageBox.Show(this, message, "MTDesk", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Warn(string message) => Dialog.Warn(this, "Atenção", message);
 
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint flags);

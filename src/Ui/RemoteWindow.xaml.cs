@@ -38,7 +38,7 @@ public partial class RemoteWindow : Window
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
             if (!IsLoaded) return;
-            MessageBox.Show(this, reason, "MTDesk", MessageBoxButton.OK, MessageBoxImage.Information);
+            Dialog.Info(this, "Conexão encerrada", reason);
             Close();
         });
 

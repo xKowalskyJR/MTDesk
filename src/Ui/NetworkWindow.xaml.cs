@@ -51,8 +51,7 @@ public partial class NetworkWindow : Window
         if (Mode == NetworkMode.Custom &&
             !(IPAddress.TryParse(CustomAddress, out var ip) && _addresses.Any(a => a.Address.Equals(ip))))
         {
-            MessageBox.Show(this, "Informe um IPv4 que pertença a este PC.", "MTDesk",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            Dialog.Warn(this, "IP inválido", "Informe um IPv4 que pertença a este PC.");
             return;
         }
         DialogResult = true;

@@ -127,8 +127,7 @@ public partial class MainWindow
     private void RemoveDevice()
     {
         if (SelectedRow is not { } row) return;
-        if (MessageBox.Show(this, $"Remover \"{row.Name}\" da lista?", "MTDesk",
-                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!Dialog.Confirm(this, "Remover PC?", $"\"{row.Name}\" sai da lista.", "Remover", "Cancelar")) return;
         _rows.Remove(row);
         SaveDevices();
     }

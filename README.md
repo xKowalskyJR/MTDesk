@@ -18,10 +18,14 @@ Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele tam
 
 ## O que ainda não faz
 
-- Não controla a tela de bloqueio nem o aviso de administrador (UAC).
-- Em janela aberta como administrador, mouse e teclado só funcionam se o MTDesk do outro lado também estiver como administrador.
+- Não controla a tela de bloqueio nem a janela de confirmação do administrador (UAC).
+- Em programas abertos como administrador (o Gerenciador de Tarefas é um), mouse e teclado só funcionam se o PC controlado estiver com "Controlar programas de administrador" marcado.
 - Mostra um monitor por vez.
 - A imagem vai em JPEG, então pra jogar não serve.
+
+## Modo administrador
+
+Marcando "Controlar programas de administrador", o Windows pede confirmação uma vez, o MTDesk é copiado para `Arquivos de Programas` e passa a abrir elevado, sem perguntar de novo. As configurações vão para uma pasta onde só administrador grava. Lembre que, assim, quem tiver a senha tem controle de administrador do PC.
 
 ## Sobre segurança
 
