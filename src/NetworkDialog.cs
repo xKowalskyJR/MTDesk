@@ -8,12 +8,14 @@ public sealed class NetworkDialog : Form
     private readonly RadioButton _tailscale;
     private readonly RadioButton _custom = new() { Text = "Outra rede (informar meu IP)", AutoSize = true };
     private readonly ComboBox _address = new() { Width = 300, Margin = new Padding(22, 3, 3, 3) };
+    private readonly List<LocalAddress> _addresses;
 
     public NetworkMode Mode { get; private set; }
     public string CustomAddress => _address.Text.Trim();
 
-    public NetworkDialog(NetworkMode? current, string customAddress)
+    public NetworkDialog(NetworkMode? current, string customAddress, List<LocalAddress> addresses)
     {
+        _addresses = addresses;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9.75f);
@@ -26,7 +28,7 @@ public sealed class NetworkDialog : Form
         _radmin = VpnOption(NetworkMode.Radmin);
         _tailscale = VpnOption(NetworkMode.Tailscale);
 
-        _address.Items.AddRange(Network.LocalAddresses().Select(a => (object)a.ToString()).ToArray());
+        _address.Items.AddRange(_addresses.Select(a => (object)a.Address.ToString()).ToArray());
         _address.Text = customAddress;
         _custom.CheckedChanged += (_, _) => _address.Enabled = _custom.Checked;
         _address.Enabled = false;
@@ -58,9 +60,9 @@ public sealed class NetworkDialog : Form
         AcceptButton = ok;
     }
 
-    private static RadioButton VpnOption(NetworkMode mode)
+    private RadioButton VpnOption(NetworkMode mode)
     {
-        var address = Network.FindVpnAddress(mode);
+        var address = Network.FindVpnAddress(mode, _addresses);
         return new RadioButton
         {
             Text = $"{Network.Name(mode)} ({address?.ToString() ?? "não encontrado"})",
@@ -74,7 +76,7 @@ public sealed class NetworkDialog : Form
         Mode = _radmin.Checked ? NetworkMode.Radmin : _tailscale.Checked ? NetworkMode.Tailscale : NetworkMode.Custom;
 
         if (Mode == NetworkMode.Custom &&
-            !(IPAddress.TryParse(CustomAddress, out var ip) && Network.LocalAddresses().Contains(ip)))
+            !(IPAddress.TryParse(CustomAddress, out var ip) && _addresses.Any(a => a.Address.Equals(ip))))
         {
             MessageBox.Show(this, "Informe um IPv4 que pertença a este PC.", "MTDesk",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);

@@ -27,6 +27,8 @@ public sealed class MainForm : Form
     private SessionNotice? _notice;
     private bool _loading;
     private bool _updating;
+    private bool _scanning;
+    private bool _choosing;
 
     public MainForm(bool autostart = false)
     {
@@ -93,22 +95,25 @@ public sealed class MainForm : Form
         _allow.Click += async (_, _) =>
         {
             if (_server is not null) StopServer();
-            else if (_settings.Network is not null || ChooseNetwork()) await StartServerAsync(quiet: false);
+            else if (_settings.Network is not null || await ChooseNetworkAsync()) await StartServerAsync(quiet: false);
         };
-        _changeNetwork.Click += (_, _) => ChooseNetwork();
+        _changeNetwork.Click += async (_, _) => await ChooseNetworkAsync();
         _startup.CheckedChanged += async (_, _) => await OnStartupChangedAsync();
         _update.Click += async (_, _) => await CheckForUpdatesAsync(manual: true);
 
         // No login a VPN pode demorar a subir.
-        UpdateNetworkLabel();
-        _networkTimer.Tick += (_, _) => UpdateNetworkLabel();
+        _network.Text = "Rede: procurando...";
+        _networkTimer.Tick += async (_, _) => await RefreshNetworkAsync();
         _networkTimer.Start();
+        Log.WatchWindow(this);
     }
 
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        if (_settings.Network is null && !_autostart) ChooseNetwork();
+        Log.Step("janela aberta");
+        if (_settings.Network is null && !_autostart) await ChooseNetworkAsync();
+        else await RefreshNetworkAsync();
 
         if (_settings.StartWithWindows && _settings.Network is not null)
         {
@@ -125,18 +130,44 @@ public sealed class MainForm : Form
         Activate();
     }
 
-    private bool ChooseNetwork()
+    private async Task<bool> ChooseNetworkAsync()
     {
-        using var dialog = new NetworkDialog(_settings.Network, _settings.CustomAddress);
-        if (dialog.ShowDialog(this) != DialogResult.OK) return false;
-        _settings.Network = dialog.Mode;
-        _settings.CustomAddress = dialog.Mode == NetworkMode.Custom ? dialog.CustomAddress : "";
-        SaveSettings();
-        UpdateNetworkLabel();
-        return true;
+        if (_choosing) return false;
+        _choosing = true;
+        try
+        {
+            Log.Step("procurando redes");
+            var addresses = await Task.Run(Network.Scan);
+            Log.Step("escolha de rede");
+            using var dialog = new NetworkDialog(_settings.Network, _settings.CustomAddress, addresses);
+            if (dialog.ShowDialog(this) != DialogResult.OK) return false;
+            _settings.Network = dialog.Mode;
+            _settings.CustomAddress = dialog.Mode == NetworkMode.Custom ? dialog.CustomAddress : "";
+            SaveSettings();
+            Log.Step($"rede escolhida: {dialog.Mode}");
+            ShowNetwork(addresses);
+            return true;
+        }
+        finally { _choosing = false; }
     }
 
-    private void UpdateNetworkLabel()
+    private async Task RefreshNetworkAsync()
+    {
+        if (_scanning || _choosing) return;
+        _scanning = true;
+        try
+        {
+            var addresses = await Task.Run(Network.Scan);
+            if (!IsDisposed) ShowNetwork(addresses);
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException e)
+        {
+            Log.Write($"falha ao listar redes: {e.Message}");
+        }
+        finally { _scanning = false; }
+    }
+
+    private void ShowNetwork(List<LocalAddress> addresses)
     {
         if (_settings.Network is not { } mode)
         {
@@ -144,8 +175,8 @@ public sealed class MainForm : Form
             return;
         }
         var address = mode == NetworkMode.Custom
-            ? Network.LocalAddresses().FirstOrDefault(a => a.ToString() == _settings.CustomAddress)
-            : Network.FindVpnAddress(mode);
+            ? addresses.FirstOrDefault(a => a.Address.ToString() == _settings.CustomAddress)?.Address
+            : Network.FindVpnAddress(mode, addresses);
         _network.Text = $"Rede: {Network.Name(mode)}\nIP deste PC: {address?.ToString() ?? "rede não encontrada"}";
     }
 
@@ -164,7 +195,7 @@ public sealed class MainForm : Form
 
         bool valid = _hostPassword.Text.Length >= Protocol.MinPasswordLength;
         if (!valid) Warn($"Primeiro escolha uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
-        if (!valid || (_settings.Network is null && !ChooseNetwork()))
+        if (!valid || (_settings.Network is null && !await ChooseNetworkAsync()))
         {
             _loading = true;
             _startup.Checked = false;
@@ -222,6 +253,7 @@ public sealed class MainForm : Form
         string password = _hostPassword.Text;
         IPAddress.TryParse(_settings.CustomAddress, out var custom);
         _allow.Enabled = _changeNetwork.Enabled = false;
+        Log.Step("permitindo acesso");
         try
         {
             var server = await Task.Run(() => new HostServer(port, password,
@@ -286,7 +318,9 @@ public sealed class MainForm : Form
         _update.Enabled = false;
         try
         {
-            var release = await _updater.CheckAsync();
+            Log.Step("verificando atualização");
+            var release = await Task.Run(_updater.CheckAsync);
+            Log.Step("atualização verificada");
             if (release is null)
             {
                 if (manual) Inform("Você já está na versão mais recente.");
@@ -300,7 +334,7 @@ public sealed class MainForm : Form
             if (unattended && _server?.HasSession == true) return;
 
             _update.Text = "Baixando...";
-            await _updater.InstallAsync(release, Environment.ProcessPath!);
+            await Task.Run(() => _updater.InstallAsync(release, Environment.ProcessPath!));
             StopServer();
             Updater.Restart(_autostart);
         }

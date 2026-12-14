@@ -15,15 +15,19 @@ public static class Network
         _ => "IP próprio",
     };
 
-    public static IPAddress? FindVpnAddress(NetworkMode mode) =>
-        Adapters()
-            .Where(a => a.Adapter.Name.Contains(mode.ToString(), StringComparison.OrdinalIgnoreCase)
-                     || a.Adapter.Description.Contains(mode.ToString(), StringComparison.OrdinalIgnoreCase))
-            .Select(a => a.Info.Address)
-            .FirstOrDefault(address => InVpnRange(mode, address));
+    // A consulta às placas pode levar vários segundos em alguns PCs: nunca chamar na thread da janela.
+    public static List<LocalAddress> Scan() =>
+        (from adapter in NetworkInterface.GetAllNetworkInterfaces()
+         where adapter.OperationalStatus == OperationalStatus.Up
+         from info in adapter.GetIPProperties().UnicastAddresses
+         where info.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(info.Address)
+         select new LocalAddress($"{adapter.Name} {adapter.Description}", info.Address, info.IPv4Mask)).ToList();
 
-    public static List<IPAddress> LocalAddresses() =>
-        Adapters().Select(a => a.Info.Address).Where(a => !IPAddress.IsLoopback(a)).ToList();
+    public static IPAddress? FindVpnAddress(NetworkMode mode, IEnumerable<LocalAddress> addresses) =>
+        addresses
+            .Where(a => a.Adapter.Contains(mode.ToString(), StringComparison.OrdinalIgnoreCase))
+            .Select(a => a.Address)
+            .FirstOrDefault(address => InVpnRange(mode, address));
 
     public static bool IsAllowed(NetworkMode mode, IPAddress? custom, IPAddress local, IPAddress remote)
     {
@@ -36,7 +40,7 @@ public static class Network
             return InVpnRange(mode, local) && InVpnRange(mode, remote);
 
         if (custom is null || !local.Equals(custom)) return false;
-        var mask = Adapters().FirstOrDefault(a => a.Info.Address.Equals(custom)).Info?.IPv4Mask;
+        var mask = Scan().FirstOrDefault(a => a.Address.Equals(custom))?.Mask;
         return mask is not null && SameSubnet(local, remote, mask);
     }
 
@@ -63,11 +67,6 @@ public static class Network
             if ((a[i] & m[i]) != (b[i] & m[i])) return false;
         return true;
     }
-
-    private static IEnumerable<(NetworkInterface Adapter, UnicastIPAddressInformation Info)> Adapters() =>
-        from adapter in NetworkInterface.GetAllNetworkInterfaces()
-        where adapter.OperationalStatus == OperationalStatus.Up
-        from info in adapter.GetIPProperties().UnicastAddresses
-        where info.Address.AddressFamily == AddressFamily.InterNetwork
-        select (adapter, info);
 }
+
+public sealed record LocalAddress(string Adapter, IPAddress Address, IPAddress Mask);

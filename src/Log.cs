@@ -1,0 +1,57 @@
+namespace MTDesk;
+
+public static class Log
+{
+    private const long MaxSize = 200 * 1024;
+    private static readonly object Sync = new();
+    private static volatile string _step = "início";
+
+    public static void Step(string step)
+    {
+        _step = step;
+        Write(step);
+    }
+
+    public static void Write(string message)
+    {
+        try
+        {
+            lock (Sync)
+            {
+                Directory.CreateDirectory(Storage.Folder);
+                var path = Path.Combine(Storage.Folder, "log.txt");
+                if (File.Exists(path) && new FileInfo(path).Length > MaxSize) File.Delete(path);
+                File.AppendAllText(path, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{Updater.CurrentVersion}] {message}{Environment.NewLine}");
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // Registra quando a janela passa mais de 5 segundos sem responder.
+    public static void WatchWindow(Control window)
+    {
+        new Thread(() =>
+        {
+            using var answered = new AutoResetEvent(false);
+            try
+            {
+                while (!window.IsDisposed)
+                {
+                    Thread.Sleep(2000);
+                    if (!window.IsHandleCreated) continue;
+                    window.BeginInvoke(() => answered.Set());
+                    if (answered.WaitOne(5000)) continue;
+                    Write($"Janela sem responder. Última etapa: {_step}");
+                    answered.WaitOne();
+                    Write("Janela voltou a responder.");
+                }
+            }
+            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException)
+            {
+            }
+        })
+        { IsBackground = true, Name = "watchdog" }.Start();
+    }
+}
