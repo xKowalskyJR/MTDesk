@@ -45,7 +45,7 @@ A tela de bloqueio, a de Ctrl+Alt+Del e a confirmação de administrador aparece
 
 A conexão usa TLS. A senha não é enviada: cada lado prova pro outro que sabe qual é, e essa prova fica presa ao certificado daquela conexão. Depois de cinco erros o IP fica bloqueado por 5 minutos.
 
-O PC controlado só aceita quem vem da rede escolhida (`26.0.0.0/8` no Radmin, `100.64.0.0/10` no Tailscale, ou a mesma sub-rede do IP informado) e ele mesmo. Enquanto tiver alguém conectado aparece um aviso na tela com botão pra desconectar. Senhas salvas ficam cifradas com a DPAPI do Windows, e uma atualização só é instalada se a assinatura bater com a chave pública que vem dentro do programa.
+O PC controlado só aceita quem vem da rede escolhida (`26.0.0.0/8` no Radmin, `100.64.0.0/10` no Tailscale, ou a mesma sub-rede do IP informado) e ele mesmo. Enquanto tiver alguém conectado, o ícone na bandeja ganha um ponto vermelho, e o menu dele tem a opção de desconectar. Senhas salvas ficam cifradas com a DPAPI do Windows, e uma atualização só é instalada se a assinatura bater com a chave pública que vem dentro do programa.
 
 Mesmo assim:
 

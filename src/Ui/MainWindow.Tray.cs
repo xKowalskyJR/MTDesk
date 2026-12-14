@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -9,11 +10,13 @@ using Forms = System.Windows.Forms;
 namespace MTDesk.Ui;
 
 // Ícone na bandeja: com a opção ligada, fechar a janela deixa o programa funcionando.
+// Enquanto houver alguém conectado, ele ganha um ponto vermelho e permite desconectar.
 public partial class MainWindow
 {
     private Forms.NotifyIcon? _tray;
     private bool _exiting;
     private bool _explained;
+    private IPAddress? _visitor;
 
     private void InitializeTray()
     {
@@ -49,20 +52,47 @@ public partial class MainWindow
         base.OnClosing(e);
     }
 
+    private void ShowVisitor(IPAddress? address)
+    {
+        _visitor = address;
+        UpdateTrayIcon();
+    }
+
     private void UpdateTrayIcon()
     {
-        if (!_settings.CloseToTray)
+        if (!_settings.CloseToTray && _visitor is null)
         {
             RemoveTrayIcon();
             return;
         }
-        if (_tray is not null) return;
-        _tray = new Forms.NotifyIcon
+        if (_tray is null) CreateTrayIcon();
+        _tray!.Text = _visitor is null ? "MTDesk" : $"MTDesk: acesso remoto ativo ({_visitor})";
+        _tray.Icon = TrayImage(_visitor is not null);
+    }
+
+    private static System.Drawing.Icon TrayImage(bool visited)
+    {
+        var icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
+        if (!visited) return icon;
+        using var bitmap = icon.ToBitmap();
+        using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
         {
-            Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
-            Text = "MTDesk",
-            Visible = true,
-        };
+            int size = bitmap.Width / 2;
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            graphics.FillEllipse(System.Drawing.Brushes.Red, bitmap.Width - size, bitmap.Height - size, size - 1, size - 1);
+        }
+        var handle = bitmap.GetHicon();
+        using var temporary = System.Drawing.Icon.FromHandle(handle);
+        var copy = (System.Drawing.Icon)temporary.Clone();
+        DestroyIcon(handle);
+        return copy;
+    }
+
+    private void CreateTrayIcon()
+    {
+        _tray = new Forms.NotifyIcon { Visible = false };
+        _tray.Icon = TrayImage(false);
+        _tray.Visible = true;
         _tray.MouseUp += (_, e) => Dispatcher.BeginInvoke(() =>
         {
             if (e.Button == Forms.MouseButtons.Left) BringUp();
@@ -89,6 +119,8 @@ public partial class MainWindow
             item.Click += (_, _) => action();
             return item;
         }
+        if (_visitor is not null)
+            menu.Items.Add(Item("\uE711", "Desconectar acesso remoto", () => _server?.DisconnectSession()));
         menu.Items.Add(Item("", "Abrir o MTDesk", BringUp));
         menu.Items.Add(Item("", "Sair", Exit));
         menu.IsOpen = true;
@@ -97,4 +129,5 @@ public partial class MainWindow
     }
 
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr icon);
 }

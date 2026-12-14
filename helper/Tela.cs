@@ -76,9 +76,16 @@ static class Program
         if (args.Length != 3) return;
         SetProcessDpiAwarenessContext(new IntPtr(-4));
 
-        Process parent = Process.GetProcessById(int.Parse(args[0]));
-        EventWaitHandle ready = EventWaitHandle.OpenExisting(args[1]);
-        EventWaitHandle alive = EventWaitHandle.OpenExisting(args[2]);
+        Process parent;
+        EventWaitHandle ready, alive;
+        try
+        {
+            parent = Process.GetProcessById(int.Parse(args[0]));
+            ready = EventWaitHandle.OpenExisting(args[1]);
+            alive = EventWaitHandle.OpenExisting(args[2]);
+        }
+        catch (ArgumentException) { return; } // o MTDesk fechou antes de a janela abrir
+        catch (WaitHandleCannotBeOpenedException) { return; }
 
         // A tela preta só existe enquanto o MTDesk existir e continuar recebendo o outro lado.
         new Thread(() => { parent.WaitForExit(); Environment.Exit(0); }) { IsBackground = true }.Start();

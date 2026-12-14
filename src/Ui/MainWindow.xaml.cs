@@ -21,7 +21,6 @@ public partial class MainWindow : Window
     private readonly bool _autostart;
 
     private HostServer? _server;
-    private NoticeWindow? _notice;
     private bool _loading;
     private bool _starting;
     private bool _updating;
@@ -356,13 +355,10 @@ public partial class MainWindow : Window
             server.SessionStarted += address => Dispatcher.BeginInvoke(() =>
             {
                 if (server != _server) return;
-                Log.Step("abrindo aviso de sessão");
-                _notice?.Close();
-                _notice = new NoticeWindow(address, server.DisconnectSession);
-                _notice.Show();
+                ShowVisitor(address);
                 Log.Step("em sessão");
             });
-            server.SessionEnded += () => Dispatcher.BeginInvoke(CloseNotice);
+            server.SessionEnded += () => Dispatcher.BeginInvoke(() => ShowVisitor(null));
             server.Privacy = AdminMode.Active && _settings.PrivacyScreen;
             server.PrivacyChanged += on => Dispatcher.BeginInvoke(() =>
             {
@@ -396,16 +392,11 @@ public partial class MainWindow : Window
     {
         _server?.Dispose();
         _server = null;
-        CloseNotice();
+        ShowVisitor(null);
         SetThreadExecutionState(0x80000000);
         ShowServerState(on: false);
     }
 
-    private void CloseNotice()
-    {
-        _notice?.Close();
-        _notice = null;
-    }
 
     private async Task CheckForUpdatesAsync(bool manual)
     {

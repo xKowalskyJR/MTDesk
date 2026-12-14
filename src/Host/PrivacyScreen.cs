@@ -38,18 +38,28 @@ public sealed class PrivacyScreen : IDisposable
     // Roda elevado, no modo administrador.
     public static void Install()
     {
-        Remove();
         var program = Resource();
-        File.WriteAllBytes(Helper, program);
-        try
-        {
-            Sign(Helper);
-            File.WriteAllText(Marker, Revision(program));
-        }
-        catch
+        for (int attempt = 1; ; attempt++)
         {
             Remove();
-            throw;
+            try
+            {
+                File.WriteAllBytes(Helper, program);
+                Sign(Helper);
+                File.WriteAllText(Marker, Revision(program));
+                return;
+            }
+            // O antivírus pode estar lendo o arquivo recém-criado; vale tentar de novo.
+            catch (Exception e) when (attempt < 3 && e is IOException or InvalidOperationException)
+            {
+                Log.Write($"tela preta, tentativa {attempt}: {e.Message}");
+                Thread.Sleep(1500);
+            }
+            catch
+            {
+                Remove();
+                throw;
+            }
         }
     }
 
@@ -61,14 +71,35 @@ public sealed class PrivacyScreen : IDisposable
             foreach (var certificate in store.Certificates.Find(X509FindType.FindBySubjectDistinguishedName, Subject, false))
                 store.Remove(certificate);
         }
+        KillLeftovers();
         File.Delete(Marker);
         File.Delete(Helper);
+    }
+
+    // Se o MTDesk fechar no instante em que a janela está abrindo, o Windows pode deixar o processo
+    // parado antes de começar. Ele não mostra nada, mas prende o arquivo.
+    private static void KillLeftovers()
+    {
+        foreach (var process in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ResourceName)))
+            using (process)
+            {
+                try
+                {
+                    process.Kill();
+                    process.WaitForExit(3000);
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    Log.Write($"tela preta: {e.Message}");
+                }
+            }
     }
 
     // Devolve null se a tela preta não puder ser mostrada.
     public static PrivacyScreen? Start()
     {
         if (!AdminMode.Active || !Installed) return null;
+        KillLeftovers();
 
         var suffix = Guid.NewGuid().ToString("N");
         using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, $@"Local\MTDesk.Tela.Pronta.{suffix}");

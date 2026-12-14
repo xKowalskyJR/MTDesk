@@ -61,6 +61,7 @@ public partial class RemoteWindow : Window
             ComponentDispatcher.ThreadPreprocessMessage += OnKeyboard;
         };
         ContentRendered += (_, _) => _connection.Start();
+        SizeChanged += (_, e) => ShowLabels(e.NewSize.Width >= 1120);
         Deactivated += (_, _) => ReleaseAll();
         Closed += (_, _) =>
         {
@@ -72,6 +73,20 @@ public partial class RemoteWindow : Window
             _clipboard = null;
             _connection.Dispose();
         };
+    }
+
+    // Em janela estreita ou com a ampliação do Windows alta, a barra fica só com os ícones.
+    private void ShowLabels(bool show)
+    {
+        void Walk(DependencyObject parent)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<FrameworkElement>())
+            {
+                if (child.Tag as string == "label") child.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                else Walk(child);
+            }
+        }
+        Walk(Bar);
     }
 
     // Descomprime fora da thread da janela e só copia os pedaços prontos para a imagem na tela.
