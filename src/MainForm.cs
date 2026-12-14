@@ -264,8 +264,10 @@ public sealed class MainForm : Form
             {
                 if (server != _server) return;
                 _notice?.Close();
+                Log.Step("abrindo aviso de sessão");
                 _notice = new SessionNotice(address, server.DisconnectSession);
                 _notice.Show();
+                Log.Step($"em sessão, {Screen.PrimaryScreen!.Bounds.Size} a {DeviceDpi} dpi");
             });
             server.SessionEnded += () => Post(() =>
             {
@@ -362,6 +364,7 @@ public sealed class MainForm : Form
 
     private void AddLog(string text)
     {
+        Log.Write(text);
         _log.Items.Insert(0, $"{DateTime.Now:HH:mm:ss}  {text}");
         while (_log.Items.Count > 100) _log.Items.RemoveAt(_log.Items.Count - 1);
     }
