@@ -34,6 +34,8 @@ public static class Log
     // Registra quando a janela passa mais de 5 segundos sem responder.
     public static void WatchWindow(Dispatcher dispatcher)
     {
+        // Precisa ser chamado na própria thread da janela.
+        uint windowThread = HangReport.GetCurrentThreadId();
         new Thread(() =>
         {
             while (!dispatcher.HasShutdownStarted)
@@ -42,6 +44,8 @@ public static class Log
                 var answer = dispatcher.BeginInvoke(DispatcherPriority.Input, () => { });
                 if (answer.Wait(TimeSpan.FromSeconds(5)) != DispatcherOperationStatus.Pending) continue;
                 Write($"Janela sem responder. Última etapa: {_step}");
+                try { Write(HangReport.Describe(windowThread)); }
+                catch (Exception e) { Write($"Não consegui diagnosticar: {e.Message}"); }
                 answer.Wait();
                 Write("Janela voltou a responder.");
             }
