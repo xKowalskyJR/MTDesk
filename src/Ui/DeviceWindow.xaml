@@ -6,7 +6,7 @@
     <StackPanel Margin="20">
         <TextBlock Style="{StaticResource Caption}" Text="Nome" />
         <TextBox x:Name="NameInput" />
-        <TextBlock Style="{StaticResource Caption}" Text="IP do PC" Margin="0,12,0,5" />
+        <TextBlock Style="{StaticResource Caption}" Text="Endereço IP" Margin="0,12,0,5" />
         <TextBox x:Name="AddressInput" />
         <TextBlock Style="{StaticResource Caption}" Text="Senha" Margin="0,12,0,5" />
         <PasswordBox x:Name="PasswordInput" />

@@ -46,7 +46,7 @@ public sealed class DeviceRow(Device device) : INotifyPropertyChanged
 
 public partial class MainWindow
 {
-    private const string DeviceHint = "Dê dois cliques em um PC para conectar.";
+    private const string DeviceHint = "Clique duas vezes em um computador para conectar.";
 
     private readonly ObservableCollection<DeviceRow> _rows = new();
     private readonly DispatcherTimer _deviceTimer = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -127,7 +127,7 @@ public partial class MainWindow
     private void RemoveDevice()
     {
         if (SelectedRow is not { } row) return;
-        if (!Dialog.Confirm(this, "Remover PC?", $"\"{row.Name}\" sai da lista.", "Remover", "Cancelar")) return;
+        if (!Dialog.Confirm(this, "Remover computador?", $"\"{row.Name}\" será removido da lista.", "Remover", "Cancelar")) return;
         _rows.Remove(row);
         SaveDevices();
     }
@@ -138,7 +138,7 @@ public partial class MainWindow
         try { Storage.Save(Device.FileName, _rows.Select(r => r.Device).ToList()); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Warn($"Não consegui salvar a lista: {e.Message}");
+            Warn($"Não foi possível salvar a lista: {e.Message}");
         }
     }
 
@@ -151,7 +151,7 @@ public partial class MainWindow
         var password = Storage.Unprotect(row.Device.ProtectedPassword);
         if (password.Length == 0)
         {
-            Warn("Não consegui ler a senha salva. Edite o PC e digite a senha de novo.");
+            Warn("Não foi possível ler a senha salva. Edite o computador e informe a senha novamente.");
             return;
         }
 

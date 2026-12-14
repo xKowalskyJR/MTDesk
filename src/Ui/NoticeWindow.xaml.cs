@@ -12,7 +12,7 @@ public partial class NoticeWindow : Window
     public NoticeWindow(IPAddress address, Action disconnect)
     {
         InitializeComponent();
-        Message.Text = $"● Este PC está sendo controlado por {address}";
+        Message.Text = $"● Acesso remoto ativo: {address}";
         DisconnectButton.Click += (_, _) => disconnect();
         SizeChanged += (_, _) =>
         {

@@ -8,9 +8,9 @@ Aviso logo de cara: isso aqui foi feito em vibecoding. Quem escreveu o código f
 
 Baixe o `MTDesk.exe` em [Releases](../../releases) e deixe nos dois PCs, numa pasta fixa onde dê pra gravar (tipo `C:\MTDesk`). O Windows pode reclamar na primeira vez porque o executável não tem certificado de assinatura de código.
 
-No PC que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou um IP seu em outra rede), vá na aba "Este PC", crie uma senha de pelo menos 8 caracteres e clique em "Permitir acesso". Libere no firewall quando ele perguntar.
+No computador que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou um IP seu em outra rede), vá na aba "Este computador", crie uma senha de pelo menos 8 caracteres e clique em "Permitir acesso". Libere no firewall quando ele perguntar.
 
-No outro, na aba "Meus PCs", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no PC. A lista mostra quem está online e quem está offline.
+No outro, na aba "Computadores", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no computador. A lista mostra quem está online e quem está offline.
 
 Em cima da tela remota ficam as opções: qual monitor ver, qualidade, resolução e quadros por segundo, mostrar ou não o cursor do outro PC e ouvir o som dele.
 

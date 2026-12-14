@@ -51,7 +51,7 @@
         <Popup x:Name="SoundPopup" PlacementTarget="{Binding ElementName=SoundTab}"
                IsOpen="{Binding IsChecked, ElementName=SoundTab}" Style="{StaticResource ToolbarPopup}">
             <Border Style="{StaticResource PopupCard}">
-                <CheckBox x:Name="SoundCheck" Content="Ouvir o som do outro PC" Focusable="False" />
+                <CheckBox x:Name="SoundCheck" Content="Reproduzir o áudio do computador remoto" Focusable="False" />
             </Border>
         </Popup>
 

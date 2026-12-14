@@ -35,7 +35,7 @@ public partial class MainWindow : Window
 
         VersionText.Text = $"Versão {Updater.CurrentVersion}";
         PasswordCaption.Text = $"Senha (mínimo {Protocol.MinPasswordLength} caracteres)";
-        NetworkText.Text = "Procurando rede...";
+        NetworkText.Text = "Detectando a rede...";
         ShowServerState(on: false);
 
         AdminCheck.IsChecked = AdminMode.Active;
@@ -116,7 +116,7 @@ public partial class MainWindow : Window
     private void ShowServerState(bool on)
     {
         PasswordInput.IsEnabled = NetworkButton.IsEnabled = !on;
-        AllowButton.Content = on ? "Parar de permitir" : "Permitir acesso";
+        AllowButton.Content = on ? "Desativar acesso" : "Permitir acesso";
         StatusText.Text = on ? "Aguardando conexão" : "Acesso desligado";
         StatusDot.Fill = on ? Brushes.LimeGreen : Brushes.Gray;
     }
@@ -168,7 +168,7 @@ public partial class MainWindow : Window
         var address = mode == NetworkMode.Custom
             ? addresses.FirstOrDefault(a => a.Address.ToString() == _settings.CustomAddress)?.Address
             : Network.FindVpnAddress(mode, addresses);
-        NetworkText.Text = address is null ? $"{Network.Name(mode)}: rede não encontrada" : $"IP deste PC na rede {Network.Name(mode)}";
+        NetworkText.Text = address is null ? $"{Network.Name(mode)}: rede não encontrada" : $"Endereço deste computador na rede {Network.Name(mode)}";
         AddressText.Text = address?.ToString() ?? "-";
         CopyButton.IsEnabled = address is not null;
     }
@@ -187,7 +187,7 @@ public partial class MainWindow : Window
         }
 
         bool valid = PasswordInput.Password.Length >= Protocol.MinPasswordLength;
-        if (!valid) Warn($"Primeiro escolha uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
+        if (!valid) Warn($"Antes, defina uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
         if (!valid || (_settings.Network is null && !await ChooseNetworkAsync()))
         {
             StartupCheck.IsChecked = false;
@@ -211,7 +211,7 @@ public partial class MainWindow : Window
         try { _settings.Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            AddLog($"Não consegui salvar a configuração: {e.Message}");
+            AddLog($"Não foi possível salvar a configuração: {e.Message}");
         }
     }
 
@@ -220,10 +220,10 @@ public partial class MainWindow : Window
         bool enable = AdminCheck.IsChecked == true;
         bool confirmed = enable
             ? Dialog.Confirm(this, "Controlar programas de administrador?",
-                "O MTDesk vai ser instalado em Arquivos de Programas e abrir sempre como administrador. " +
-                "Quem tiver a senha passa a ter controle de administrador deste PC.", "Ativar", "Cancelar")
+                "O MTDesk será instalado em Arquivos de Programas e passará a ser executado como administrador. " +
+                "Quem souber a senha terá controle de administrador deste computador.", "Ativar", "Cancelar")
             : Dialog.Confirm(this, "Desligar o modo administrador?",
-                "Programas de administrador, como o Gerenciador de Tarefas, deixam de aceitar o mouse remoto.",
+                "O controle remoto deixará de funcionar em programas elevados, como o Gerenciador de Tarefas.",
                 "Desligar", "Cancelar");
 
         if (confirmed && enable && AdminMode.RequestInstall())
@@ -234,7 +234,7 @@ public partial class MainWindow : Window
         if (confirmed && !enable)
         {
             var source = AdminMode.Uninstall();
-            Dialog.Info(this, "Modo administrador desligado", $"Abra o MTDesk de novo por aqui:\n{source}");
+            Dialog.Info(this, "Modo administrador desligado", $"Abra o MTDesk novamente em:\n{source}");
             Close();
             return;
         }
@@ -255,7 +255,7 @@ public partial class MainWindow : Window
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException
             or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            AddLog($"Não consegui mudar a inicialização do Windows: {e.Message}");
+            AddLog($"Não foi possível alterar a inicialização do Windows: {e.Message}");
         }
     }
 
@@ -270,7 +270,7 @@ public partial class MainWindow : Window
         if (_server is not null || _starting || _settings.Network is not { } mode) return;
         if (PasswordInput.Password.Length < Protocol.MinPasswordLength)
         {
-            Fail($"Escolha uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
+            Fail($"Defina uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
             return;
         }
 
@@ -349,7 +349,7 @@ public partial class MainWindow : Window
             ShowChecking(false);
             if (release is null)
             {
-                if (manual) Dialog.Info(this, "Tudo em dia", $"Você já está na versão mais recente ({Updater.CurrentVersion}).");
+                if (manual) Dialog.Info(this, "Nenhuma atualização disponível", $"Você está usando a versão mais recente ({Updater.CurrentVersion}).");
                 return;
             }
 
@@ -366,7 +366,7 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (Updater.IsExpected(e))
         {
-            if (manual) Dialog.Warn(this, "Não consegui verificar atualizações", e.Message);
+            if (manual) Dialog.Warn(this, "Não foi possível verificar atualizações", e.Message);
             else AddLog($"Não foi possível verificar atualizações: {e.Message}");
         }
         finally

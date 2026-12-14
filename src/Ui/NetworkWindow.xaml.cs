@@ -20,7 +20,7 @@ public partial class NetworkWindow : Window
         Describe(RadminOption, NetworkMode.Radmin);
         Describe(TailscaleOption, NetworkMode.Tailscale);
         AddressInput.Text = customAddress;
-        AddressList.Text = "IPs deste PC: " + string.Join(", ", addresses.Select(a => a.Address.ToString()).Distinct());
+        AddressList.Text = "Endereços deste computador: " + string.Join(", ", addresses.Select(a => a.Address.ToString()).Distinct());
         CustomOption.Checked += (_, _) => CustomPanel.Visibility = Visibility.Visible;
         CustomOption.Unchecked += (_, _) => CustomPanel.Visibility = Visibility.Collapsed;
 
@@ -51,7 +51,7 @@ public partial class NetworkWindow : Window
         if (Mode == NetworkMode.Custom &&
             !(IPAddress.TryParse(CustomAddress, out var ip) && _addresses.Any(a => a.Address.Equals(ip))))
         {
-            Dialog.Warn(this, "IP inválido", "Informe um IPv4 que pertença a este PC.");
+            Dialog.Warn(this, "IP inválido", "Informe um endereço IPv4 deste computador.");
             return;
         }
         DialogResult = true;

@@ -67,12 +67,12 @@ public sealed class Updater
             var signature = await _http.GetByteArrayAsync(release.Signature);
 
             if (!VerifySignature(download, signature))
-                throw new InvalidDataException("A assinatura da atualização não confere. Nada foi instalado.");
+                throw new InvalidDataException("A assinatura da atualização é inválida. Nada foi instalado.");
 
             // A versão está dentro do arquivo assinado, o que impede reinstalar uma versão antiga.
             if (!Version.TryParse(FileVersionInfo.GetVersionInfo(download).FileVersion, out var version)
                 || Normalize(version) != release.Version || release.Version <= CurrentVersion)
-                throw new InvalidDataException("A versão do arquivo baixado não é a anunciada. Nada foi instalado.");
+                throw new InvalidDataException("A versão do arquivo baixado difere da anunciada. Nada foi instalado.");
 
             var old = target + ".old";
             File.Delete(old);

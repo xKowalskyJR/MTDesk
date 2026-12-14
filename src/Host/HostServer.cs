@@ -192,7 +192,7 @@ public sealed class HostServer : IDisposable
 
         if (status != AuthStatus.Ok)
         {
-            Log?.Invoke(status == AuthStatus.Locked ? $"{address} está bloqueado." : $"Senha errada vinda de {address}.");
+            Log?.Invoke(status == AuthStatus.Locked ? $"{address} está bloqueado." : $"Senha incorreta recebida de {address}.");
             Protocol.Write(stream, Msg.AuthResult, [(byte)status]);
             return null;
         }
@@ -279,7 +279,7 @@ public sealed class HostServer : IDisposable
                 or IOException or ObjectDisposedException or InvalidOperationException)
             {
                 if (stop.IsCancellationRequested) return;
-                Log?.Invoke($"Não consegui enviar o som: {e.Message}");
+                Log?.Invoke($"Não foi possível transmitir o áudio: {e.Message}");
                 stop.WaitHandle.WaitOne(3000);
             }
         }
@@ -313,7 +313,7 @@ public sealed class HostServer : IDisposable
                 {
                     // O Windows não permite capturar a tela de bloqueio nem o aviso do UAC.
                     if (!unavailable)
-                        send(Msg.Status, Encoding.UTF8.GetBytes("Tela indisponível (bloqueada ou aviso de administrador)."));
+                        send(Msg.Status, Encoding.UTF8.GetBytes("Tela indisponível: computador bloqueado ou aguardando confirmação de administrador."));
                     unavailable = true;
                     capture.Reset();
                     stop.WaitHandle.WaitOne(500);

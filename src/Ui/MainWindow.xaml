@@ -17,7 +17,7 @@
             </Border>
             <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                 <TextBlock Text="MTDesk" FontSize="20" FontWeight="SemiBold" />
-                <TextBlock Text="Controle remoto entre os seus PCs" Foreground="{StaticResource Muted}" FontSize="12" />
+                <TextBlock Text="Acesso remoto aos seus computadores" Foreground="{StaticResource Muted}" FontSize="12" />
             </StackPanel>
         </StackPanel>
 
@@ -26,13 +26,13 @@
                 <RadioButton x:Name="DevicesTab" Style="{StaticResource Tab}" IsChecked="True">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE977;" Margin="0,0,8,0" />
-                        <TextBlock Text="Meus PCs" />
+                        <TextBlock Text="Computadores" />
                     </StackPanel>
                 </RadioButton>
                 <RadioButton x:Name="HostTab" Style="{StaticResource Tab}">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE72E;" Margin="0,0,8,0" />
-                        <TextBlock Text="Este PC" />
+                        <TextBlock Text="Este computador" />
                     </StackPanel>
                 </RadioButton>
             </UniformGrid>
@@ -41,7 +41,7 @@
         <DockPanel x:Name="DevicesPage" Grid.Row="2">
             <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                 <TextBlock x:Name="Hint" Style="{StaticResource Caption}" HorizontalAlignment="Center"
-                           Text="Dê dois cliques em um PC para conectar." />
+                           Text="Clique duas vezes em um computador para conectar." />
                 <DockPanel>
                     <Button x:Name="RemoveButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Remover">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" />
@@ -49,7 +49,7 @@
                     <Button x:Name="EditButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Editar" Margin="0,0,8,0">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE70F;" />
                     </Button>
-                    <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Adicionar PC" Margin="0,0,8,0">
+                    <Button x:Name="AddButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" ToolTip="Adicionar computador" Margin="0,0,8,0">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE710;" />
                     </Button>
                     <Button x:Name="ConnectButton" Content="Conectar" Style="{StaticResource Primary}" Margin="0,0,10,0" />
@@ -58,8 +58,8 @@
             <Grid>
                 <StackPanel x:Name="EmptyText" VerticalAlignment="Center">
                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="46" Foreground="{StaticResource Border}" />
-                    <TextBlock Text="Nenhum PC salvo ainda" FontSize="15" HorizontalAlignment="Center" Margin="0,12,0,4" />
-                    <TextBlock Text="Use o botão + para adicionar o primeiro." Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
+                    <TextBlock Text="Nenhum computador cadastrado" FontSize="15" HorizontalAlignment="Center" Margin="0,12,0,4" />
+                    <TextBlock Text="Use o botão + para adicionar um computador." Foreground="{StaticResource Muted}" HorizontalAlignment="Center" />
                 </StackPanel>
                 <ListBox x:Name="DeviceList" Background="Transparent" BorderThickness="0"
                          ItemContainerStyle="{StaticResource DeviceItem}"
@@ -108,9 +108,9 @@
                 <StackPanel>
                     <TextBlock x:Name="PasswordCaption" Style="{StaticResource Caption}" />
                     <PasswordBox x:Name="PasswordInput" />
-                    <CheckBox x:Name="StartupCheck" Content="Iniciar com o Windows já permitindo acesso" Margin="0,14,0,0" />
+                    <CheckBox x:Name="StartupCheck" Content="Iniciar com o Windows e permitir acesso" Margin="0,14,0,0" />
                     <CheckBox x:Name="AdminCheck" Content="Controlar programas de administrador" Margin="0,10,0,0"
-                              ToolTip="Necessário para o mouse funcionar no Gerenciador de Tarefas e afins." />
+                              ToolTip="Necessário para controlar o Gerenciador de Tarefas e outros programas elevados." />
                     <Button x:Name="AllowButton" Content="Permitir acesso" Style="{StaticResource Primary}" Padding="16,11" Margin="0,16,0,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
                         <Ellipse x:Name="StatusDot" Width="9" Height="9" />
@@ -136,7 +136,7 @@
                 </StackPanel>
             </Button>
             <StackPanel x:Name="CheckingPanel" DockPanel.Dock="Right" VerticalAlignment="Center" Width="170" Visibility="Collapsed">
-                <TextBlock Text="Procurando atualização..." FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,4" />
+                <TextBlock Text="Verificando atualizações..." FontSize="11" Foreground="{StaticResource Muted}" Margin="0,0,0,4" />
                 <ProgressBar IsIndeterminate="True" Height="4" />
             </StackPanel>
             <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center" />

@@ -9,7 +9,7 @@ public partial class DeviceWindow : Window
     {
         InitializeComponent();
         WindowTheme.DarkTitleBar(this);
-        Title = device is null ? "Adicionar PC" : "Editar PC";
+        Title = device is null ? "Adicionar computador" : "Editar computador";
         if (device is not null)
         {
             NameInput.Text = device.Name;
@@ -31,7 +31,7 @@ public partial class DeviceWindow : Window
     {
         if (AddressInput.Text.Trim().Length == 0 || PasswordInput.Password.Length == 0)
         {
-            Dialog.Warn(this, "Faltam dados", "Preencha o IP e a senha.");
+            Dialog.Warn(this, "Campos obrigatórios", "Informe o endereço IP e a senha.");
             return;
         }
         DialogResult = true;

@@ -36,7 +36,7 @@ public sealed class RemoteConnection : IDisposable
             try { await client.ConnectAsync(host, port, timeout.Token); }
             catch (Exception e) when (e is OperationCanceledException or SocketException)
             {
-                throw new IOException("O PC não respondeu. Confira o IP, a rede, o firewall e se o outro PC está permitindo acesso.");
+                throw new IOException("O computador remoto não respondeu. Verifique o endereço IP, a rede, o firewall e se o acesso está permitido nele.");
             }
             client.NoDelay = true;
             client.ReceiveTimeout = client.SendTimeout = 10_000;
@@ -67,13 +67,13 @@ public sealed class RemoteConnection : IDisposable
         }
         catch (Exception e) when (e is IOException or AuthenticationException)
         {
-            throw new IOException("O outro PC fechou a conexão. Confira se os dois estão na mesma rede e na mesma versão do MTDesk.");
+            throw new IOException("O computador remoto encerrou a conexão. Verifique se ambos estão na mesma rede e na mesma versão do MTDesk.");
         }
         if (hello.Type == Msg.AuthResult) throw Refused(hello.Payload);
 
         int expected = Protocol.Magic.Length + Protocol.SaltSize + Protocol.NonceSize;
         if (hello.Type != Msg.Hello || hello.Payload.Length != expected || !hello.Payload.AsSpan(0, 4).SequenceEqual(Protocol.Magic))
-            throw new IOException("O outro lado não é um MTDesk compatível.");
+            throw new IOException("O computador remoto não está executando uma versão compatível do MTDesk.");
 
         var certificateHash = stream.RemoteCertificate!.GetCertHash(HashAlgorithmName.SHA256);
         var salt = hello.Payload[4..(4 + Protocol.SaltSize)];
@@ -84,20 +84,20 @@ public sealed class RemoteConnection : IDisposable
             [.. clientNonce, .. Protocol.Proof(key, "client", certificateHash, serverNonce, clientNonce)]);
 
         var (type, result) = Protocol.Read(stream, Protocol.MaxHandshakeMessage);
-        if (type != Msg.AuthResult || result.Length < 1) throw new IOException("Resposta inesperada.");
+        if (type != Msg.AuthResult || result.Length < 1) throw new IOException("Resposta inesperada do computador remoto.");
         if (result[0] != (byte)AuthStatus.Ok) throw Refused(result);
         if (!CryptographicOperations.FixedTimeEquals(
                 result.AsSpan(1), Protocol.Proof(key, "server", certificateHash, clientNonce, serverNonce)))
-            throw new IOException("O outro PC não provou conhecer a senha.");
+            throw new IOException("Não foi possível validar a identidade do computador remoto.");
 
         return new RemoteConnection(client, stream);
     }
 
     private static IOException Refused(byte[] result) => new((result.Length > 0 ? (AuthStatus)result[0] : 0) switch
     {
-        AuthStatus.WrongPassword => "Senha errada.",
-        AuthStatus.Locked => "Muitas tentativas erradas. Espere 5 minutos.",
-        AuthStatus.Busy => "Já há alguém conectado nesse PC.",
+        AuthStatus.WrongPassword => "Senha incorreta.",
+        AuthStatus.Locked => "Muitas tentativas incorretas. Aguarde 5 minutos.",
+        AuthStatus.Busy => "Já existe uma conexão ativa nesse computador.",
         _ => "Conexão recusada.",
     });
 
@@ -130,7 +130,7 @@ public sealed class RemoteConnection : IDisposable
         }
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
         {
-            if (!_disposed) Closed?.Invoke("A conexão com o outro PC caiu ou foi encerrada por ele.");
+            if (!_disposed) Closed?.Invoke("A conexão foi perdida ou encerrada pelo computador remoto.");
         }
     }
 

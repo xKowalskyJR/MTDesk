@@ -27,7 +27,7 @@ public partial class RemoteWindow
         Choices(FpsList, "fps", _options.Fps, v => _options with { Fps = v },
             (15, "15"), (30, "30"), (60, "60"));
         Choices(CursorList, "cursor", (byte)(_options.RemoteCursor ? 1 : 0), v => _options with { RemoteCursor = v != 0 },
-            (0, "Só o meu cursor"), (1, "Mostrar também o do outro PC"));
+            (0, "Apenas o cursor local"), (1, "Exibir também o cursor remoto"));
         SoundCheck.IsChecked = _options.Audio;
         SoundCheck.Click += (_, _) => Change(_options with { Audio = SoundCheck.IsChecked == true });
         DisconnectButton.Click += (_, _) => Close();
@@ -91,7 +91,7 @@ public partial class RemoteWindow
                 try { Audio.Play(queue); }
                 catch (Exception e) when (e is COMException or InvalidCastException)
                 {
-                    Log.Write($"não consegui tocar o som: {e.Message}");
+                    Log.Write($"não foi possível reproduzir o áudio: {e.Message}");
                 }
             })
             { IsBackground = true, Name = "som" }.Start();

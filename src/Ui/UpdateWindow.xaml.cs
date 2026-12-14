@@ -12,7 +12,7 @@ public partial class UpdateWindow : Window
     {
         InitializeComponent();
         WindowTheme.DarkTitleBar(this);
-        Message.Text = $"Versão {release.Version} (a sua é a {Updater.CurrentVersion}).";
+        Message.Text = $"Versão {release.Version} disponível. Versão instalada: {Updater.CurrentVersion}.";
         UpdateButton.Click += async (_, _) => await InstallAsync(updater, release);
     }
 
@@ -37,7 +37,7 @@ public partial class UpdateWindow : Window
             if (p.Total is > 0) Progress.Value = 100.0 * p.Done / p.Total.Value;
             ProgressText.Text = p.Total is null ? $"Baixando {p.Done / MB:F0} MB"
                 : p.Done < p.Total ? $"Baixando {p.Done / MB:F0} de {p.Total / MB:F0} MB"
-                : "Conferindo a assinatura e instalando...";
+                : "Verificando a assinatura e instalando...";
         });
         try
         {
@@ -48,11 +48,11 @@ public partial class UpdateWindow : Window
         catch (Exception e) when (Updater.IsExpected(e))
         {
             _installing = false;
-            Heading.Text = "Não consegui atualizar";
+            Heading.Text = "Não foi possível atualizar";
             Message.Text = e.Message;
             ProgressPanel.Visibility = Visibility.Collapsed;
             Buttons.Visibility = Visibility.Visible;
-            UpdateButton.Content = "Tentar de novo";
+            UpdateButton.Content = "Tentar novamente";
             LaterButton.Content = "Fechar";
         }
     }
