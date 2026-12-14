@@ -15,6 +15,7 @@ public sealed class RemoteForm : Form
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
         Text = _title;
+        Icon = AppIcon.Value;
         ClientSize = new Size(1280, 720);
         StartPosition = FormStartPosition.CenterScreen;
         WindowState = FormWindowState.Maximized;
@@ -65,6 +66,7 @@ public sealed class RemoteForm : Form
         Post(() =>
         {
             Text = _title;
+        Icon = AppIcon.Value;
             _view.SetImage(image);
             _connection.Send(Msg.FrameAck);
         });

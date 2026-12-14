@@ -37,6 +37,7 @@ public sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9.75f);
         Text = "MTDesk";
+        Icon = AppIcon.Value;
         ClientSize = new Size(460, 470);
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
