@@ -25,7 +25,5 @@
 
   <ItemGroup>
     <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
-    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
-    <Compile Remove="tools/**" />
-  </ItemGroup>
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />  </ItemGroup>
 </Project>

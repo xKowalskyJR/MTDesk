@@ -40,19 +40,3 @@ Precisa do [.NET SDK](https://dotnet.microsoft.com/download) 8 ou mais novo.
 ```powershell
 dotnet publish MTDesk.csproj -c Release -o publish
 ```
-
-## Publicando versões
-
-Se fizer um fork, gere sua própria chave e troque `UpdateRepository` e `UpdatePublicKey` no `MTDesk.csproj`:
-
-```powershell
-dotnet run --project tools/Signer -- keygen
-```
-
-A chave privada fica em `%USERPROFILE%\.mtdesk\release-key.pem`. Guarde uma cópia, porque sem ela quem já tem o programa instalado não aceita mais atualização.
-
-Pra lançar uma versão, aumente o `Version` no `MTDesk.csproj` e rode:
-
-```powershell
-.\release.ps1
-```
