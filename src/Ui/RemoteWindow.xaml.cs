@@ -1,0 +1,206 @@
+using System.Buffers.Binary;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using MTDesk.Client;
+using MouseButtons = System.Windows.Forms.MouseButtons;
+
+namespace MTDesk.Ui;
+
+public partial class RemoteWindow : Window
+{
+    private const int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_SYSKEYDOWN = 0x104, WM_SYSKEYUP = 0x105;
+    private const int WM_MOUSEHWHEEL = 0x20E;
+
+    private readonly RemoteConnection _connection;
+    private readonly string _title;
+    private readonly HashSet<(ushort Vk, ushort Scan, bool Extended)> _keys = new();
+    private readonly HashSet<MouseButtons> _buttons = new();
+    private (ushort X, ushort Y) _last;
+    private IntPtr _handle;
+
+    public RemoteWindow(RemoteConnection connection, string name)
+    {
+        _connection = connection;
+        _title = $"MTDesk - {name}";
+        InitializeComponent();
+        WindowTheme.DarkTitleBar(this);
+        Title = _title;
+
+        connection.FrameReceived += OnFrame;
+        connection.StatusReceived += text => Dispatcher.BeginInvoke(() => Title = $"{_title} - {text}");
+        connection.Closed += reason => Dispatcher.BeginInvoke(() =>
+        {
+            if (!IsLoaded) return;
+            MessageBox.Show(this, reason, "MTDesk", MessageBoxButton.OK, MessageBoxImage.Information);
+            Close();
+        });
+
+        Surface.MouseMove += OnMove;
+        Surface.MouseDown += OnDown;
+        Surface.MouseUp += OnUp;
+        Surface.MouseWheel += (_, e) => SendWheel(e.GetPosition(Screen), e.Delta, false);
+
+        SourceInitialized += (_, _) =>
+        {
+            _handle = new WindowInteropHelper(this).Handle;
+            HwndSource.FromHwnd(_handle)!.AddHook(HorizontalWheel);
+            ComponentDispatcher.ThreadPreprocessMessage += OnKeyboard;
+        };
+        ContentRendered += (_, _) => _connection.Start();
+        Deactivated += (_, _) => ReleaseAll();
+        Closed += (_, _) =>
+        {
+            ComponentDispatcher.ThreadPreprocessMessage -= OnKeyboard;
+            ReleaseAll();
+            _connection.Dispose();
+        };
+    }
+
+    // Decodifica fora da thread da janela. A prioridade baixa deixa mouse e teclado passarem na frente.
+    private void OnFrame(byte[] data)
+    {
+        BitmapImage? image = null;
+        try
+        {
+            using var stream = new MemoryStream(data, 8, data.Length - 8);
+            image = new BitmapImage();
+            image.BeginInit();
+            image.CacheOption = BitmapCacheOption.OnLoad;
+            image.StreamSource = stream;
+            image.EndInit();
+            image.Freeze();
+        }
+        catch (Exception e) when (e is NotSupportedException or ArgumentException or FileFormatException)
+        {
+            _connection.Send(Msg.FrameAck);
+            return;
+        }
+
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            Title = _title;
+            Screen.Source = image;
+            Waiting.Visibility = Visibility.Collapsed;
+            _connection.Send(Msg.FrameAck);
+        });
+    }
+
+    // Lê as teclas direto das mensagens do Windows para ter o scan code e capturar Tab, Alt e F10.
+    private void OnKeyboard(ref MSG message, ref bool handled)
+    {
+        if (handled || message.hwnd != _handle ||
+            message.message is not (WM_KEYDOWN or WM_KEYUP or WM_SYSKEYDOWN or WM_SYSKEYUP)) return;
+
+        long l = message.lParam.ToInt64();
+        var key = ((ushort)message.wParam.ToInt64(), (ushort)((l >> 16) & 0xFF), (l & (1 << 24)) != 0);
+        bool down = message.message is WM_KEYDOWN or WM_SYSKEYDOWN;
+        if (down) _keys.Add(key); else _keys.Remove(key);
+        SendKey(key, down);
+        handled = true;
+    }
+
+    private IntPtr HorizontalWheel(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (message == WM_MOUSEHWHEEL)
+        {
+            SendWheel(Mouse.GetPosition(Screen), (short)(wParam.ToInt64() >> 16), true);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    private bool TryMap(Point point, bool clamp, out (ushort X, ushort Y) position)
+    {
+        position = default;
+        double width = Screen.ActualWidth, height = Screen.ActualHeight;
+        if (Screen.Source is null || width < 2 || height < 2) return false;
+        if (!clamp && (point.X < 0 || point.Y < 0 || point.X > width || point.Y > height)) return false;
+        double x = Math.Clamp(point.X / (width - 1), 0, 1);
+        double y = Math.Clamp(point.Y / (height - 1), 0, 1);
+        position = ((ushort)Math.Round(x * 65535), (ushort)Math.Round(y * 65535));
+        return true;
+    }
+
+    private void OnMove(object sender, MouseEventArgs e)
+    {
+        if (!TryMap(e.GetPosition(Screen), _buttons.Count > 0, out var p) || p == _last) return;
+        _last = p;
+        var data = new byte[4];
+        Put(data, 0, p.X);
+        Put(data, 2, p.Y);
+        _connection.Send(Msg.MouseMove, data);
+    }
+
+    private void OnDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!TryMap(e.GetPosition(Screen), false, out var p)) return;
+        _last = p;
+        var button = Convert(e.ChangedButton);
+        _buttons.Add(button);
+        Surface.CaptureMouse();
+        SendButton(button, true, p);
+    }
+
+    private void OnUp(object sender, MouseButtonEventArgs e)
+    {
+        var button = Convert(e.ChangedButton);
+        if (!_buttons.Remove(button)) return;
+        if (TryMap(e.GetPosition(Screen), true, out var p)) _last = p;
+        SendButton(button, false, _last);
+        if (_buttons.Count == 0) Surface.ReleaseMouseCapture();
+    }
+
+    private void ReleaseAll()
+    {
+        foreach (var key in _keys) SendKey(key, false);
+        _keys.Clear();
+        foreach (var button in _buttons) SendButton(button, false, _last);
+        _buttons.Clear();
+    }
+
+    private static MouseButtons Convert(MouseButton button) => button switch
+    {
+        MouseButton.Left => MouseButtons.Left,
+        MouseButton.Right => MouseButtons.Right,
+        MouseButton.Middle => MouseButtons.Middle,
+        MouseButton.XButton1 => MouseButtons.XButton1,
+        _ => MouseButtons.XButton2,
+    };
+
+    private void SendKey((ushort Vk, ushort Scan, bool Extended) key, bool down)
+    {
+        var data = new byte[6];
+        Put(data, 0, key.Vk);
+        Put(data, 2, key.Scan);
+        data[4] = (byte)(key.Extended ? 1 : 0);
+        data[5] = (byte)(down ? 1 : 0);
+        _connection.Send(Msg.Key, data);
+    }
+
+    private void SendButton(MouseButtons button, bool down, (ushort X, ushort Y) p)
+    {
+        var data = new byte[9];
+        BinaryPrimitives.WriteInt32LittleEndian(data, (int)button);
+        data[4] = (byte)(down ? 1 : 0);
+        Put(data, 5, p.X);
+        Put(data, 7, p.Y);
+        _connection.Send(Msg.MouseButton, data);
+    }
+
+    private void SendWheel(Point location, int delta, bool horizontal)
+    {
+        if (!TryMap(location, false, out var p)) return;
+        var data = new byte[7];
+        BinaryPrimitives.WriteInt16LittleEndian(data, (short)delta);
+        data[2] = (byte)(horizontal ? 1 : 0);
+        Put(data, 3, p.X);
+        Put(data, 5, p.Y);
+        _connection.Send(Msg.MouseWheel, data);
+    }
+
+    private static void Put(byte[] data, int offset, ushort value) =>
+        BinaryPrimitives.WriteUInt16LittleEndian(data.AsSpan(offset), value);
+}

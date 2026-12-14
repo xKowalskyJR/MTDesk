@@ -8,9 +8,9 @@ Aviso logo de cara: isso aqui foi feito em vibecoding. Quem escreveu o código f
 
 Baixe o `MTDesk.exe` em [Releases](../../releases) e deixe nos dois PCs, numa pasta fixa onde dê pra gravar (tipo `C:\MTDesk`). O Windows pode reclamar na primeira vez porque o executável não tem certificado de assinatura de código.
 
-No PC que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou um IP seu em outra rede), vá em "Permitir acesso", crie uma senha de pelo menos 8 caracteres e clique no botão. Libere no firewall quando ele perguntar.
+No PC que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou um IP seu em outra rede), vá na aba "Este PC", crie uma senha de pelo menos 8 caracteres e clique em "Permitir acesso". Libere no firewall quando ele perguntar.
 
-No outro, em "Conectar", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no PC. A lista mostra quem está online, quem está ligado sem acesso liberado e quem está offline.
+No outro, na aba "Meus PCs", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no PC. A lista mostra quem está online, quem está ligado sem acesso liberado e quem está offline.
 
 Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele também procura versão nova no GitHub e se atualiza.
 

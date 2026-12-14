@@ -2,19 +2,23 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <!-- Só para a captura de tela e os tipos de mouse; a interface é WPF. -->
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
-    <Version>1.0.2</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WFO0003;WFAC010</NoWarn>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
+    <Version>1.0.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Comprimir deixa o arquivo menor, mas quase dobra a memória usada. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
 
     <!-- Sem caminhos da máquina de quem compilou dentro do executável. -->
     <DebugType>none</DebugType>
@@ -25,6 +29,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
     <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
-    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />  </ItemGroup>
+    <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
+  </ItemGroup>
 </Project>

@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
+using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 
 namespace MTDesk.Host;
 

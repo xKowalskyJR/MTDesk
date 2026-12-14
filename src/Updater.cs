@@ -97,7 +97,7 @@ public sealed class Updater
         info.ArgumentList.Add(Environment.ProcessId.ToString());
         if (autostart) info.ArgumentList.Add(Host.Startup.Argument);
         Process.Start(info);
-        Application.Exit();
+        System.Windows.Application.Current.Shutdown();
     }
 
     public static void RemoveOldVersion()

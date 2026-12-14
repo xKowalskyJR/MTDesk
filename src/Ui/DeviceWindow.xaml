@@ -1,0 +1,20 @@
+<Window x:Class="MTDesk.Ui.DeviceWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="360" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindow}">
+    <StackPanel Margin="20">
+        <TextBlock Style="{StaticResource Caption}" Text="Nome" />
+        <TextBox x:Name="NameInput" />
+        <TextBlock Style="{StaticResource Caption}" Text="IP do PC" Margin="0,12,0,5" />
+        <TextBox x:Name="AddressInput" />
+        <TextBlock Style="{StaticResource Caption}" Text="Porta" Margin="0,12,0,5" />
+        <TextBox x:Name="PortInput" MaxLength="5" />
+        <TextBlock Style="{StaticResource Caption}" Text="Senha" Margin="0,12,0,5" />
+        <PasswordBox x:Name="PasswordInput" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Cancelar" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="SaveButton" Content="Salvar" IsDefault="True" Style="{StaticResource Primary}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

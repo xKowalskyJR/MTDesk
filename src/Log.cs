@@ -1,3 +1,5 @@
+using System.Windows.Threading;
+
 namespace MTDesk;
 
 public static class Log
@@ -30,26 +32,18 @@ public static class Log
     }
 
     // Registra quando a janela passa mais de 5 segundos sem responder.
-    public static void WatchWindow(Control window)
+    public static void WatchWindow(Dispatcher dispatcher)
     {
         new Thread(() =>
         {
-            using var answered = new AutoResetEvent(false);
-            try
+            while (!dispatcher.HasShutdownStarted)
             {
-                while (!window.IsDisposed)
-                {
-                    Thread.Sleep(2000);
-                    if (!window.IsHandleCreated) continue;
-                    window.BeginInvoke(() => answered.Set());
-                    if (answered.WaitOne(5000)) continue;
-                    Write($"Janela sem responder. Última etapa: {_step}");
-                    answered.WaitOne();
-                    Write("Janela voltou a responder.");
-                }
-            }
-            catch (Exception e) when (e is InvalidOperationException or ObjectDisposedException)
-            {
+                Thread.Sleep(2000);
+                var answer = dispatcher.BeginInvoke(DispatcherPriority.Input, () => { });
+                if (answer.Wait(TimeSpan.FromSeconds(5)) != DispatcherOperationStatus.Pending) continue;
+                Write($"Janela sem responder. Última etapa: {_step}");
+                answer.Wait();
+                Write("Janela voltou a responder.");
             }
         })
         { IsBackground = true, Name = "watchdog" }.Start();
