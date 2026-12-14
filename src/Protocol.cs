@@ -16,6 +16,7 @@ public enum Msg : byte
     Screens = 13,
     Sound = 14,
     Privacy = 15,
+    Features = 19,
 
     MouseMove = 20,
     MouseButton = 21,
@@ -24,10 +25,24 @@ public enum Msg : byte
     FrameAck = 24,
     Ping = 25,
     Options = 26,
+    SetPrivacy = 27,
+    ClipboardSync = 28,
+    Clipboard = 29,
+
+    FileBatch = 30,
+    FileStart = 31,
+    FileChunk = 32,
+    FileEnd = 33,
+    FileCancel = 34,
+    FileResult = 35,
 }
 
 // Estado da tela preta, avisado a quem está controlando.
 public enum PrivacyState : byte { Off = 0, Active = 1, Failed = 2 }
+
+// O que o computador controlado aceita. Quem controla só usa o que foi anunciado.
+[Flags]
+public enum HostFeatures : byte { None = 0, Extras = 1, PrivacyAllowed = 2, PrivacyInstalled = 4 }
 
 public enum AuthStatus : byte { Ok = 0, WrongPassword = 1, Locked = 2, Busy = 3 }
 
@@ -37,7 +52,9 @@ public static class Protocol
     public const int DefaultPort = 45820;
     public const int MinPasswordLength = 8;
     public const int MaxHandshakeMessage = 128;
-    public const int MaxInputMessage = 16;
+    public const int MaxClipboard = 8 * 1024 * 1024;
+    public const int FileChunkSize = 64 * 1024;
+    public const int MaxInputMessage = MaxClipboard + 1;
     public const int MaxFrameMessage = 32 * 1024 * 1024;
     public const int SaltSize = 16;
     public const int NonceSize = 32;

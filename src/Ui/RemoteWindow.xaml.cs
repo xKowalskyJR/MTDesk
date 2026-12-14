@@ -28,14 +28,13 @@ public partial class RemoteWindow : Window
         _connection = connection;
         _title = $"MTDesk - {name}";
         InitializeComponent();
-        WindowTheme.DarkTitleBar(this);
         Title = _title;
         DeviceName.Text = name;
         InitializeOptions();
+        InitializeFiles();
 
         connection.FrameReceived += OnFrame;
-        connection.PrivacyReceived += state => Dispatcher.BeginInvoke(() => ShowPrivacy(state));
-        connection.StatusReceived += text => Dispatcher.BeginInvoke(() => Title = $"{_title} - {text}");
+        connection.StatusReceived += text => Dispatcher.BeginInvoke(() => ShowBanner(text));
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
             if (!IsLoaded) return;
@@ -43,15 +42,22 @@ public partial class RemoteWindow : Window
             Close();
         });
 
-        Surface.MouseMove += OnMove;
-        Surface.MouseDown += OnDown;
-        Surface.MouseUp += OnUp;
-        Surface.MouseWheel += (_, e) => SendWheel(e.GetPosition(Screen), e.Delta, false);
+        // A área de rolagem marca os eventos como tratados, por isso o "true".
+        Surface.AddHandler(MouseMoveEvent, new MouseEventHandler(OnMove), true);
+        Surface.AddHandler(MouseDownEvent, new MouseButtonEventHandler(OnDown), true);
+        Surface.AddHandler(MouseUpEvent, new MouseButtonEventHandler(OnUp), true);
+        Scroller.PreviewMouseWheel += (_, e) =>
+        {
+            SendWheel(e.GetPosition(Screen), e.Delta, false);
+            e.Handled = true;
+        };
 
         SourceInitialized += (_, _) =>
         {
             _handle = new WindowInteropHelper(this).Handle;
-            HwndSource.FromHwnd(_handle)!.AddHook(HorizontalWheel);
+            HwndSource.FromHwnd(_handle)!.AddHook(WindowMessages);
+            AcceptDrops(_handle);
+            ApplyFit();
             ComponentDispatcher.ThreadPreprocessMessage += OnKeyboard;
         };
         ContentRendered += (_, _) => _connection.Start();
@@ -61,30 +67,14 @@ public partial class RemoteWindow : Window
             ComponentDispatcher.ThreadPreprocessMessage -= OnKeyboard;
             ReleaseAll();
             StopSound();
+            _sending?.Cancel();
+            _clipboard?.Dispose();
+            _clipboard = null;
             _connection.Dispose();
         };
     }
 
     // Descomprime fora da thread da janela e só copia os pedaços prontos para a imagem na tela.
-    private void ShowPrivacy(PrivacyState state)
-    {
-        PrivacyText.Text = state switch
-        {
-            PrivacyState.Active => "● Tela preta ativa",
-            PrivacyState.Failed => "● Tela preta inativa",
-            _ => "Tela preta desligada",
-        };
-        PrivacyText.Foreground = state switch
-        {
-            PrivacyState.Active => Brushes.LightGreen,
-            PrivacyState.Failed => Brushes.OrangeRed,
-            _ => Brushes.Gray,
-        };
-        if (state == PrivacyState.Failed)
-            Dialog.Warn(this, "Tela preta inativa",
-                "A tela do computador remoto está visível para quem estiver diante dele.");
-    }
-
     private void OnFrame(byte[] data)
     {
         Size size;
@@ -98,7 +88,6 @@ public partial class RemoteWindow : Window
 
         Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
-            Title = _title;
             if (_canvas is null || _canvas.PixelWidth != size.Width || _canvas.PixelHeight != size.Height)
             {
                 _canvas = new WriteableBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Bgr32, null);
@@ -154,9 +143,14 @@ public partial class RemoteWindow : Window
         handled = true;
     }
 
-    private IntPtr HorizontalWheel(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    private IntPtr WindowMessages(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WM_MOUSEHWHEEL)
+        if (message == WM_DROPFILES)
+        {
+            ReadDrop(wParam);
+            handled = true;
+        }
+        else if (message == WM_MOUSEHWHEEL)
         {
             SendWheel(Mouse.GetPosition(Screen), (short)(wParam.ToInt64() >> 16), true);
             handled = true;
@@ -188,7 +182,8 @@ public partial class RemoteWindow : Window
 
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
-        if (!TryMap(e.GetPosition(Screen), false, out var p)) return;
+        // Cliques na barra de rolagem ou na moldura preta ficam aqui.
+        if (e.OriginalSource != Screen || !TryMap(e.GetPosition(Screen), false, out var p)) return;
         _last = p;
         var button = Convert(e.ChangedButton);
         _buttons.Add(button);

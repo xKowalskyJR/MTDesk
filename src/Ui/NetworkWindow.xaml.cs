@@ -15,7 +15,6 @@ public partial class NetworkWindow : Window
     {
         _addresses = addresses;
         InitializeComponent();
-        WindowTheme.DarkTitleBar(this);
 
         Describe(RadminOption, NetworkMode.Radmin);
         Describe(TailscaleOption, NetworkMode.Tailscale);

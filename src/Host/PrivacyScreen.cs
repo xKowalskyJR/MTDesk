@@ -101,7 +101,11 @@ public sealed class PrivacyScreen : IDisposable
     // Chamado a cada mensagem do outro lado.
     public void KeepAlive()
     {
-        if (!_closing) _alive.Set();
+        try
+        {
+            if (!_closing) _alive.Set();
+        }
+        catch (ObjectDisposedException) { } // desligada enquanto a mensagem chegava
     }
 
     public void Dispose()
@@ -172,6 +176,86 @@ public sealed class PrivacyScreen : IDisposable
         finally
         {
             File.Delete(file);
+        }
+    }
+}
+
+// A tela preta de uma conexão, que quem controla pode ligar e desligar.
+public sealed class SessionPrivacy(Action<PrivacyState> report, Action<string> log) : IDisposable
+{
+    private readonly object _sync = new();
+    private volatile PrivacyScreen? _cover;
+    private volatile bool _ended;
+
+    public void Show()
+    {
+        lock (_sync)
+        {
+            if (_ended) return;
+            if (_cover is null)
+            {
+                var cover = PrivacyScreen.Start();
+                if (cover is null)
+                {
+                    log("Não foi possível mostrar a tela preta.");
+                    report(PrivacyState.Failed);
+                    return;
+                }
+                cover.Lost += () =>
+                {
+                    log("A tela preta foi fechada.");
+                    report(PrivacyState.Failed);
+                };
+                _cover = cover;
+            }
+            report(PrivacyState.Active);
+        }
+    }
+
+    // Devolve true se o pedido foi atendido.
+    public bool Toggle(bool on)
+    {
+        lock (_sync)
+        {
+            if (_ended) return false;
+            try
+            {
+                if (on)
+                {
+                    if (!AdminMode.Active) throw new InvalidOperationException("O modo administrador está desligado.");
+                    if (!PrivacyScreen.Installed) PrivacyScreen.Install();
+                    Show();
+                    log("Tela preta ligada remotamente.");
+                }
+                else
+                {
+                    _cover?.Dispose();
+                    _cover = null;
+                    if (AdminMode.Active) PrivacyScreen.Remove();
+                    log("Tela preta desligada remotamente.");
+                    report(PrivacyState.Off);
+                }
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
+                or System.Security.Cryptography.CryptographicException or System.ComponentModel.Win32Exception)
+            {
+                log($"Não foi possível mudar a tela preta: {e.Message}");
+                report(on ? PrivacyState.Failed : _cover is null ? PrivacyState.Off : PrivacyState.Active);
+                return false;
+            }
+        }
+    }
+
+    public void KeepAlive() => _cover?.KeepAlive();
+
+    public void Dispose()
+    {
+        _ended = true;
+        lock (_sync)
+        {
+            _cover?.Dispose();
+            _cover = null;
         }
     }
 }

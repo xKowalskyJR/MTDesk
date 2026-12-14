@@ -8,6 +8,7 @@ public sealed class Settings
     public string CustomAddress { get; set; } = "";
     public bool StartWithWindows { get; set; }
     public bool PrivacyScreen { get; set; }
+    public bool CloseToTray { get; set; } = true;
     public string ProtectedPassword { get; set; } = "";
 
     public static Settings Load() => Storage.Load<Settings>(FileName);

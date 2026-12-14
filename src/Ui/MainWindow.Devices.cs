@@ -51,6 +51,8 @@ public partial class MainWindow
     private readonly ObservableCollection<DeviceRow> _rows = new();
     private readonly DispatcherTimer _deviceTimer = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _connecting;
+    private int _remoteWindows;
+    private bool _closed;
 
     private DeviceRow? SelectedRow => DeviceList.SelectedItem as DeviceRow;
 
@@ -145,6 +147,18 @@ public partial class MainWindow
     private void UpdateEmptyText() =>
         EmptyText.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
+    // Durante o acesso o menu sai da frente; volta quando a última tela remota é fechada.
+    private void OpenRemote(RemoteWindow remote)
+    {
+        _remoteWindows++;
+        remote.Closed += (_, _) =>
+        {
+            if (--_remoteWindows == 0 && !_closed) BringUp();
+        };
+        remote.Show();
+        Hide();
+    }
+
     private async Task ConnectAsync()
     {
         if (_connecting || SelectedRow is not { } row) return;
@@ -161,7 +175,7 @@ public partial class MainWindow
         try
         {
             var connection = await RemoteConnection.ConnectAsync(row.Device.Address, Protocol.DefaultPort, password);
-            new RemoteWindow(connection, row.Name).Show();
+            OpenRemote(new RemoteWindow(connection, row.Name));
         }
         catch (Exception e) when (e is IOException or SocketException or InvalidDataException or ArgumentException)
         {

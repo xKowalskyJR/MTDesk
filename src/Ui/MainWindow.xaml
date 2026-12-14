@@ -131,6 +131,29 @@
         </DockPanel>
 
         <DockPanel Grid.Row="3" Margin="0,12,0,0" Height="28">
+            <ToggleButton x:Name="MenuButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarTab}" Margin="8,0,0,0"
+                          ToolTip="Opções">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" />
+            </ToggleButton>
+            <Popup PlacementTarget="{Binding ElementName=MenuButton}" IsOpen="{Binding IsChecked, ElementName=MenuButton}"
+                   Style="{StaticResource ToolbarPopup}" Placement="Top" VerticalOffset="-8">
+                <Border Style="{StaticResource PopupCard}" Padding="6">
+                    <StackPanel>
+                        <CheckBox x:Name="TrayCheck" Style="{StaticResource MenuToggle}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE921;" Margin="0,0,10,0" />
+                                <TextBlock Text="Ao fechar, manter na bandeja" />
+                            </StackPanel>
+                        </CheckBox>
+                        <Button x:Name="ExitButton" Style="{StaticResource BarButton}" Padding="10,8" Margin="0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" Margin="0,0,10,0" />
+                                <TextBlock Text="Sair do MTDesk" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Popup>
             <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Padding="10,5">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Style="{StaticResource Glyph}" Text="&#xE895;" Margin="0,0,7,0" />

@@ -8,7 +8,6 @@ public partial class DeviceWindow : Window
     public DeviceWindow(Device? device = null)
     {
         InitializeComponent();
-        WindowTheme.DarkTitleBar(this);
         Title = device is null ? "Adicionar computador" : "Editar computador";
         if (device is not null)
         {

@@ -9,7 +9,6 @@ public partial class Dialog : Window
     private Dialog(Window? owner, string symbol, string color, string heading, string message, string yes, string? no)
     {
         InitializeComponent();
-        WindowTheme.DarkTitleBar(this);
         if (owner is { IsVisible: true }) Owner = owner;
         WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
 

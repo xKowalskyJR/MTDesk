@@ -12,7 +12,11 @@ No computador que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou u
 
 No outro, na aba "Computadores", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no computador. A lista mostra quem está online e quem está offline.
 
-Em cima da tela remota ficam as opções: qual monitor ver, qualidade, resolução e quadros por segundo, mostrar ou não o cursor do outro PC e ouvir o som dele.
+Em cima da tela remota fica a barra: qual monitor ver, ajustes de imagem (qualidade, resolução, quadros por segundo e tamanho na janela), opções (cursor, som, área de transferência, tela cheia), tela preta e envio de arquivo. O menu principal se esconde enquanto o acesso está aberto.
+
+Texto e imagem copiados em um PC podem ser colados no outro. Para mandar arquivos ou pastas, arraste para cima da tela remota: eles caem na área de trabalho do computador controlado, sem sobrescrever nada. Os dois PCs precisam estar na versão 1.2.0 ou mais nova.
+
+Fechar a janela no X deixa o MTDesk na bandeja, ainda funcionando. A engrenagem no rodapé desliga isso e tem o botão de sair.
 
 Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele também procura versão nova no GitHub e se atualiza.
 
@@ -31,6 +35,8 @@ Marcando "Controlar programas de administrador", o Windows pede confirmação um
 
 Com o modo administrador ligado, dá para marcar "Tela preta durante o acesso": enquanto alguém estiver conectado, os monitores do computador controlado ficam pretos, e quem controla continua vendo tudo. Ela some quando a conexão termina ou fica muda por 20 segundos.
 
+Também dá para ligar e desligar pela barra da tela remota, desde que o modo administrador já esteja ativo no outro PC.
+
 Para cobrir também o menu Iniciar, o MTDesk cria um certificado naquele computador, marca como confiável, assina a janela preta e apaga a chave. Desmarcar a opção remove o certificado. Em computador de empresa, confira antes se isso é permitido.
 
 A tela de bloqueio, a de Ctrl+Alt+Del e a confirmação de administrador aparecem por cima, e o ponteiro do mouse continua visível.
@@ -46,6 +52,7 @@ Mesmo assim:
 - Use senha longa. Alguém que se meta no meio da conexão não consegue entrar, mas consegue guardar a tentativa e ficar tentando adivinhar a senha depois.
 - Não abra a porta no roteador pra internet. Foi feito pra VPN ou rede local.
 - Quem tem a senha mexe no PC como se estivesse sentado na frente dele, e pode ouvir o que estiver tocando.
+- Com a área de transferência compartilhada, o que você copiar durante o acesso vai para o outro PC, e vice-versa. Dá para desligar em "Opções".
 
 ## Compilando
 

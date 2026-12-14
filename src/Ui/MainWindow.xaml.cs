@@ -32,8 +32,8 @@ public partial class MainWindow : Window
     {
         _autostart = autostart;
         InitializeComponent();
-        WindowTheme.DarkTitleBar(this);
         InitializeDevices();
+        InitializeTray();
         if (autostart) WindowState = WindowState.Minimized;
 
         VersionText.Text = $"Versão {Updater.CurrentVersion}";
@@ -70,9 +70,11 @@ public partial class MainWindow : Window
         ContentRendered += OnShown;
         Closed += (_, _) =>
         {
+            _closed = true;
             _networkTimer.Stop();
             StopDevices();
             StopServer();
+            RemoveTrayIcon();
         };
     }
 
@@ -89,6 +91,7 @@ public partial class MainWindow : Window
     {
         if (_shown) return;
         _shown = true;
+        if (_autostart && _settings.CloseToTray) Hide();
         Log.Step("janela aberta");
         Log.WatchWindow(Dispatcher);
         _networkTimer.Start();
@@ -236,7 +239,7 @@ public partial class MainWindow : Window
 
         if (confirmed && enable && AdminMode.RequestInstall())
         {
-            Close(); // o processo elevado espera este sair
+            Exit(); // o processo elevado espera este sair
             return;
         }
         if (confirmed && !enable)
@@ -245,7 +248,7 @@ public partial class MainWindow : Window
             SaveSettings();
             var source = AdminMode.Uninstall();
             Dialog.Info(this, "Modo administrador desligado", $"Abra o MTDesk novamente em:\n{source}");
-            Close();
+            Exit();
             return;
         }
         AdminCheck.IsChecked = !enable;
@@ -361,6 +364,13 @@ public partial class MainWindow : Window
             });
             server.SessionEnded += () => Dispatcher.BeginInvoke(CloseNotice);
             server.Privacy = AdminMode.Active && _settings.PrivacyScreen;
+            server.PrivacyChanged += on => Dispatcher.BeginInvoke(() =>
+            {
+                // Mudado por quem está controlando: a caixa e a configuração acompanham.
+                _settings.PrivacyScreen = on;
+                PrivacyCheck.IsChecked = on;
+                SaveSettings();
+            });
             server.Start();
             _server = server;
         }
@@ -426,7 +436,11 @@ public partial class MainWindow : Window
                 if (_server?.HasSession == true) return;
                 await Task.Run(() => _updater.InstallAsync(release, Environment.ProcessPath!));
             }
-            else if (new UpdateWindow(_updater, release) { Owner = this }.ShowDialog() != true) return;
+            else
+            {
+                BringUp();
+                if (new UpdateWindow(_updater, release) { Owner = this }.ShowDialog() != true) return;
+            }
 
             StopServer();
             Updater.Restart(_autostart);

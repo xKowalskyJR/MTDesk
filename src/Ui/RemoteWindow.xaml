@@ -1,29 +1,78 @@
 <Window x:Class="MTDesk.Ui.RemoteWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="1280" Height="720" WindowState="Maximized" WindowStartupLocation="CenterScreen"
-        Style="{StaticResource AppWindow}">
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}"
-                BorderThickness="0,0,0,1" Padding="10,5">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" x:Name="DisconnectButton" Content="Desconectar" Focusable="False"
-                        Background="#B42828" Padding="14,6" />
+        Width="1280" Height="720" MinWidth="940" MinHeight="420" WindowState="Maximized" WindowStartupLocation="CenterScreen"
+        Style="{StaticResource BarelessWindow}">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44" ResizeBorderThickness="5" GlassFrameThickness="0,0,0,1" CornerRadius="0"
+                      UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+
+        <Border x:Name="Bar" Height="44" Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}"
+                BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="False">
+                <Control DockPanel.Dock="Right" Template="{StaticResource WindowButtons}" Focusable="False"
+                         WindowChrome.IsHitTestVisibleInChrome="True" />
+                <Button x:Name="DisconnectButton" DockPanel.Dock="Right" Style="{StaticResource BarButton}" Margin="0,0,10,0"
+                        WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7E8;" Foreground="#FF6B6B" Margin="0,0,7,0" />
+                        <TextBlock Text="Desconectar" Foreground="#FF6B6B" />
+                    </StackPanel>
+                </Button>
+
+                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="16"
+                           Foreground="{StaticResource Accent}" Margin="14,0,8,0" />
                 <TextBlock x:Name="DeviceName" DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center"
-                           MinWidth="110" Margin="4,0,0,0" />
-                <TextBlock x:Name="PrivacyText" DockPanel.Dock="Right" FontSize="12" VerticalAlignment="Center" Margin="0,0,14,0" />
-                <StackPanel x:Name="Tools" Orientation="Horizontal" HorizontalAlignment="Center" IsEnabled="False">
-                    <ToggleButton x:Name="ScreenTab" Content="Tela" Style="{StaticResource ToolbarTab}" />
-                    <ToggleButton x:Name="ImageTab" Content="Imagem" Style="{StaticResource ToolbarTab}" />
-                    <ToggleButton x:Name="MouseTab" Content="Mouse" Style="{StaticResource ToolbarTab}" />
-                    <ToggleButton x:Name="SoundTab" Content="Som" Style="{StaticResource ToolbarTab}" />
+                           MaxWidth="140" TextTrimming="CharacterEllipsis" Margin="0,0,14,0" />
+                <StackPanel x:Name="Tools" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                            IsEnabled="False" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <ToggleButton x:Name="ScreenTab" Style="{StaticResource ToolbarTab}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" Margin="0,0,7,0" />
+                            <TextBlock Text="Tela" />
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="8" Margin="7,2,0,0" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="ImageTab" Style="{StaticResource ToolbarTab}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE9E9;" Margin="0,0,7,0" />
+                            <TextBlock Text="Ajustar imagem" />
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="8" Margin="7,2,0,0" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="OptionsTab" Style="{StaticResource ToolbarTab}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,7,0" />
+                            <TextBlock Text="Opções" />
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="8" Margin="7,2,0,0" />
+                        </StackPanel>
+                    </ToggleButton>
+                    <Button x:Name="PrivacyButton" Style="{StaticResource BarButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xED1A;" Margin="0,0,7,0" />
+                            <TextBlock Text="Tela preta" />
+                            <Ellipse x:Name="PrivacyDot" Width="8" Height="8" Fill="Gray" Margin="7,1,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="FilesButton" Style="{StaticResource BarButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE898;" Margin="0,0,7,0" />
+                            <TextBlock Text="Enviar arquivo" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <Popup x:Name="ScreenPopup" PlacementTarget="{Binding ElementName=ScreenTab}"
                IsOpen="{Binding IsChecked, ElementName=ScreenTab}" Style="{StaticResource ToolbarPopup}">
-            <Border Style="{StaticResource PopupCard}">
+            <Border Style="{StaticResource PopupCard}" Padding="6">
                 <StackPanel x:Name="ScreenList" />
             </Border>
         </Popup>
@@ -32,34 +81,99 @@
                IsOpen="{Binding IsChecked, ElementName=ImageTab}" Style="{StaticResource ToolbarPopup}">
             <Border Style="{StaticResource PopupCard}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource Caption}" Text="Qualidade da imagem" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE91B;" Margin="0,0,7,0" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Qualidade da imagem" Margin="0" />
+                    </StackPanel>
                     <StackPanel x:Name="QualityList" Orientation="Horizontal" />
-                    <TextBlock Style="{StaticResource Caption}" Text="Resolução" Margin="0,12,0,5" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,5">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE9A6;" Margin="0,0,7,0" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Resolução" Margin="0" />
+                    </StackPanel>
                     <StackPanel x:Name="ScaleList" Orientation="Horizontal" />
-                    <TextBlock Style="{StaticResource Caption}" Text="Quadros por segundo (máximo)" Margin="0,12,0,5" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,5">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xEC4A;" Margin="0,0,7,0" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Quadros por segundo (máximo)" Margin="0" />
+                    </StackPanel>
                     <StackPanel x:Name="FpsList" Orientation="Horizontal" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,5">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8A3;" Margin="0,0,7,0" />
+                        <TextBlock Style="{StaticResource Caption}" Text="Tamanho na janela" Margin="0" />
+                    </StackPanel>
+                    <StackPanel x:Name="FitList" Orientation="Horizontal" />
                 </StackPanel>
             </Border>
         </Popup>
 
-        <Popup x:Name="MousePopup" PlacementTarget="{Binding ElementName=MouseTab}"
-               IsOpen="{Binding IsChecked, ElementName=MouseTab}" Style="{StaticResource ToolbarPopup}">
-            <Border Style="{StaticResource PopupCard}">
-                <StackPanel x:Name="CursorList" />
+        <Popup x:Name="OptionsPopup" PlacementTarget="{Binding ElementName=OptionsTab}"
+               IsOpen="{Binding IsChecked, ElementName=OptionsTab}" Style="{StaticResource ToolbarPopup}">
+            <Border Style="{StaticResource PopupCard}" Padding="6">
+                <StackPanel>
+                    <CheckBox x:Name="CursorCheck" Style="{StaticResource MenuToggle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE962;" Margin="0,0,10,0" />
+                            <TextBlock Text="Exibir o cursor remoto" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox x:Name="SoundCheck" Style="{StaticResource MenuToggle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE767;" Margin="0,0,10,0" />
+                            <TextBlock Text="Ouvir o áudio remoto" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox x:Name="ClipboardCheck" Style="{StaticResource MenuToggle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE77F;" Margin="0,0,10,0" />
+                            <TextBlock Text="Área de transferência compartilhada" />
+                        </StackPanel>
+                    </CheckBox>
+                    <CheckBox x:Name="FullScreenCheck" Style="{StaticResource MenuToggle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE740;" Margin="0,0,10,0" />
+                            <TextBlock Text="Tela cheia" />
+                        </StackPanel>
+                    </CheckBox>
+                </StackPanel>
             </Border>
         </Popup>
 
-        <Popup x:Name="SoundPopup" PlacementTarget="{Binding ElementName=SoundTab}"
-               IsOpen="{Binding IsChecked, ElementName=SoundTab}" Style="{StaticResource ToolbarPopup}">
-            <Border Style="{StaticResource PopupCard}">
-                <CheckBox x:Name="SoundCheck" Content="Reproduzir o áudio do computador remoto" Focusable="False" />
-            </Border>
-        </Popup>
-
-        <Grid x:Name="Surface" Background="Black">
+        <Grid x:Name="Surface" Grid.Row="1" Background="Black">
+            <ScrollViewer x:Name="Scroller" Focusable="False" HorizontalScrollBarVisibility="Disabled"
+                          VerticalScrollBarVisibility="Disabled">
+                <Image x:Name="Screen" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="LowQuality" />
+            </ScrollViewer>
             <TextBlock x:Name="Waiting" Text="Aguardando a tela..." HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <Image x:Name="Screen" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
-                   RenderOptions.BitmapScalingMode="LowQuality" />
+            <Border x:Name="Banner" Style="{StaticResource Card}" Padding="14,8" HorizontalAlignment="Center"
+                    VerticalAlignment="Top" Margin="0,14,0,0" Visibility="Collapsed" IsHitTestVisible="False">
+                <TextBlock x:Name="BannerText" />
+            </Border>
+            <Border x:Name="Transfer" Style="{StaticResource Card}" Width="340" HorizontalAlignment="Right"
+                    VerticalAlignment="Bottom" Margin="0,0,18,18" Visibility="Collapsed">
+                <StackPanel>
+                    <DockPanel>
+                        <Button x:Name="CancelTransfer" DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="7,4"
+                                ToolTip="Cancelar o envio">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE711;" />
+                        </Button>
+                        <TextBlock x:Name="TransferIcon" DockPanel.Dock="Left" Style="{StaticResource Glyph}" Text="&#xE898;"
+                                   FontSize="16" Foreground="{StaticResource Accent}" Margin="0,0,10,0" />
+                        <TextBlock x:Name="TransferTitle" VerticalAlignment="Center" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                    <ProgressBar x:Name="TransferBar" Maximum="100" Margin="0,10,0,0" />
+                    <TextBlock x:Name="TransferText" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
         </Grid>
-    </DockPanel>
+
+        <Button x:Name="ExitFullScreen" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Top" Focusable="False"
+                Visibility="Collapsed" Margin="0,6,0,0">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Glyph}" Text="&#xE73F;" Margin="0,0,8,0" />
+                <TextBlock Text="Sair da tela cheia" />
+            </StackPanel>
+        </Button>
+    </Grid>
 </Window>

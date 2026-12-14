@@ -12,6 +12,8 @@ public sealed class RemoteConnection : IDisposable
     private readonly TcpClient _client;
     private readonly SslStream _stream;
     private readonly BlockingCollection<(Msg Type, byte[] Payload)> _outgoing = new();
+    private readonly SemaphoreSlim _bulk = new(4);
+    private readonly CancellationTokenSource _closed = new();
     private System.Threading.Timer? _ping;
     private volatile bool _disposed;
 
@@ -20,7 +22,13 @@ public sealed class RemoteConnection : IDisposable
     public event Action<string>? ScreensReceived;
     public event Action<byte[]>? SoundReceived;
     public event Action<PrivacyState>? PrivacyReceived;
+    public event Action<HostFeatures>? FeaturesReceived;
+    public event Action<byte[]>? ClipboardReceived;
+    public event Action<bool, string>? FileResultReceived;
     public event Action<string>? Closed;
+
+    // Cancelado quando não há mais como enviar nada.
+    public CancellationToken Disconnected => _closed.Token;
 
     private RemoteConnection(TcpClient client, SslStream stream)
     {
@@ -116,6 +124,14 @@ public sealed class RemoteConnection : IDisposable
         catch (InvalidOperationException) { }
     }
 
+    // Poucos pedaços de arquivo na fila por vez, para o mouse e o teclado não esperarem o envio.
+    public void SendChunk(byte[] chunk, CancellationToken cancel)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, _closed.Token);
+        _bulk.Wait(linked.Token);
+        Send(Msg.FileChunk, chunk);
+    }
+
     private void ReadLoop()
     {
         try
@@ -128,10 +144,15 @@ public sealed class RemoteConnection : IDisposable
                 else if (type == Msg.Screens) ScreensReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Sound) SoundReceived?.Invoke(payload);
                 else if (type == Msg.Privacy && payload.Length == 1) PrivacyReceived?.Invoke((PrivacyState)payload[0]);
+                else if (type == Msg.Features && payload.Length >= 1) FeaturesReceived?.Invoke((HostFeatures)payload[0]);
+                else if (type == Msg.Clipboard && payload.Length <= Protocol.MaxClipboard) ClipboardReceived?.Invoke(payload);
+                else if (type == Msg.FileResult && payload.Length >= 1)
+                    FileResultReceived?.Invoke(payload[0] != 0, Encoding.UTF8.GetString(payload, 1, payload.Length - 1));
             }
         }
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
         {
+            _closed.Cancel();
             if (!_disposed) Closed?.Invoke("A conexão foi perdida ou encerrada pelo computador remoto.");
         }
     }
@@ -141,7 +162,10 @@ public sealed class RemoteConnection : IDisposable
         try
         {
             foreach (var (type, payload) in _outgoing.GetConsumingEnumerable())
+            {
                 Protocol.Write(_stream, type, payload);
+                if (type == Msg.FileChunk) _bulk.Release();
+            }
         }
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
         {
@@ -149,6 +173,7 @@ public sealed class RemoteConnection : IDisposable
         finally
         {
             _client.Close();
+            _closed.Cancel();
         }
     }
 

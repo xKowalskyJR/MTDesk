@@ -2,23 +2,35 @@ using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shell;
 
 namespace MTDesk.Ui;
 
 public partial class RemoteWindow
 {
     private const string OptionsFile = "viewer.json";
+    private const byte FitWindow = 0, FitFill = 1, FitOriginal = 2;
 
     // Cerca de 200 ms de som; além disso é atraso, então o que sobra é descartado.
     private const int MaxQueuedSound = 20;
 
+    private ViewerOptions _saved = new();
     private StreamOptions _options = StreamOptions.Default;
     private BlockingCollection<byte[]>? _sound;
+    private HostFeatures _features;
+    private PrivacyState _privacy;
+    private ClipboardSync? _clipboard;
+    private WindowChrome? _chrome;
+    private WindowState _beforeFullScreen;
+
+    private bool FullScreen => WindowStyle == WindowStyle.None;
 
     private void InitializeOptions()
     {
+        _saved = Storage.Load<ViewerOptions>(OptionsFile);
         // A tela escolhida vale só para esta conexão.
-        _options = Storage.Load<ViewerOptions>(OptionsFile).Apply(StreamOptions.Default);
+        _options = _saved.Apply(StreamOptions.Default);
 
         Choices(QualityList, "quality", _options.Quality, v => _options with { Quality = v },
             (35, "Baixa"), (65, "Média"), (85, "Alta"));
@@ -26,14 +38,42 @@ public partial class RemoteWindow
             (50, "50%"), (75, "75%"), (100, "Original"));
         Choices(FpsList, "fps", _options.Fps, v => _options with { Fps = v },
             (15, "15"), (30, "30"), (60, "60"));
-        Choices(CursorList, "cursor", (byte)(_options.RemoteCursor ? 1 : 0), v => _options with { RemoteCursor = v != 0 },
-            (0, "Apenas o cursor local"), (1, "Exibir também o cursor remoto"));
+        FitChoices();
+
+        CursorCheck.IsChecked = _options.RemoteCursor;
+        CursorCheck.Click += (_, _) => Change(_options with { RemoteCursor = CursorCheck.IsChecked == true });
         SoundCheck.IsChecked = _options.Audio;
         SoundCheck.Click += (_, _) => Change(_options with { Audio = SoundCheck.IsChecked == true });
+        ClipboardCheck.IsChecked = _saved.Clipboard;
+        ClipboardCheck.Click += (_, _) =>
+        {
+            _saved.Clipboard = ClipboardCheck.IsChecked == true;
+            SaveOptions();
+            ShareClipboard();
+        };
+        FullScreenCheck.Click += (_, _) =>
+        {
+            OptionsTab.IsChecked = false;
+            SetFullScreen(FullScreenCheck.IsChecked == true);
+        };
+        ExitFullScreen.Click += (_, _) => SetFullScreen(false);
+        PreviewMouseMove += (_, e) =>
+        {
+            if (!FullScreen) return;
+            double top = e.GetPosition(this).Y;
+            if (top < 6) ExitFullScreen.Visibility = Visibility.Visible;
+            else if (top > 60) ExitFullScreen.Visibility = Visibility.Collapsed;
+        };
+
         DisconnectButton.Click += (_, _) => Close();
+        PrivacyButton.Click += (_, _) => TogglePrivacy();
 
         _connection.ScreensReceived += list => Dispatcher.BeginInvoke(() => ShowScreens(list));
         _connection.SoundReceived += OnSound;
+        _connection.FeaturesReceived += features => Dispatcher.BeginInvoke(() => ShowFeatures(features));
+        _connection.PrivacyReceived += state => Dispatcher.BeginInvoke(() => ShowPrivacy(state));
+        _connection.ClipboardReceived += data => _clipboard?.Set(data);
+        ShowFeatures(HostFeatures.None);
     }
 
     // As opções só valem depois que o outro PC manda a lista de telas.
@@ -42,9 +82,21 @@ public partial class RemoteWindow
         var screens = list.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         int primary = Math.Max(0, Array.FindIndex(screens, s => s.EndsWith('*')));
         ScreenList.Children.Clear();
-        Choices(ScreenList, "screen", (byte)primary, v => _options with { Screen = v },
-            screens.Take(StreamOptions.PrimaryScreen).Select((s, i) =>
-                ((byte)i, $"Tela {i + 1} ({s.TrimEnd('*')}){(i == primary ? ", principal" : "")}")).ToArray());
+        foreach (var (screen, index) in screens.Take(StreamOptions.PrimaryScreen).Select((s, i) => (s, i)))
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new TextBlock { Style = (Style)FindResource("Glyph"), Text = "", Margin = new Thickness(0, 0, 10, 0) });
+            row.Children.Add(new TextBlock { Text = $"Tela {index + 1} ({screen.TrimEnd('*')}){(index == primary ? ", principal" : "")}" });
+            var button = new RadioButton
+            {
+                Content = row,
+                GroupName = $"screen{GetHashCode()}",
+                IsChecked = index == primary,
+                Style = (Style)FindResource("MenuChoice"),
+            };
+            button.Click += (_, _) => Change(_options with { Screen = (byte)index });
+            ScreenList.Children.Add(button);
+        }
         Tools.IsEnabled = true;
         Change(_options);
     }
@@ -54,16 +106,150 @@ public partial class RemoteWindow
     {
         foreach (var (value, text) in items)
         {
-            var button = new RadioButton
-            {
-                Content = text,
-                GroupName = $"{group}{GetHashCode()}",
-                Focusable = false,
-                IsChecked = value == current,
-                Style = (Style)FindResource("Tab"),
-            };
+            var button = Pill(group, text, value == current);
             button.Click += (_, _) => Change(choose(value));
             panel.Children.Add(button);
+        }
+    }
+
+    private RadioButton Pill(string group, string text, bool selected) => new()
+    {
+        Content = text,
+        GroupName = $"{group}{GetHashCode()}",
+        Focusable = false,
+        IsChecked = selected,
+        Style = (Style)FindResource("Tab"),
+    };
+
+    private void FitChoices()
+    {
+        foreach (var (value, text) in new[] { (FitWindow, "Ajustar"), (FitFill, "Esticar"), (FitOriginal, "1:1") })
+        {
+            var button = Pill("fit", text, value == _saved.Fit);
+            button.Click += (_, _) =>
+            {
+                _saved.Fit = value;
+                SaveOptions();
+                ApplyFit();
+            };
+            FitList.Children.Add(button);
+        }
+        ApplyFit();
+    }
+
+    private void ApplyFit()
+    {
+        bool original = _saved.Fit == FitOriginal;
+        Scroller.HorizontalScrollBarVisibility = Scroller.VerticalScrollBarVisibility =
+            original ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+        Screen.Stretch = _saved.Fit switch { FitFill => Stretch.Fill, FitOriginal => Stretch.None, _ => Stretch.Uniform };
+        Screen.HorizontalAlignment = _saved.Fit == FitFill ? HorizontalAlignment.Stretch : HorizontalAlignment.Center;
+        Screen.VerticalAlignment = _saved.Fit == FitFill ? VerticalAlignment.Stretch : VerticalAlignment.Center;
+        // Em 1:1, um ponto do outro PC ocupa um ponto da tela, seja qual for a ampliação do Windows.
+        var scale = VisualTreeHelper.GetDpi(this);
+        Screen.LayoutTransform = original ? new ScaleTransform(1 / scale.DpiScaleX, 1 / scale.DpiScaleY) : Transform.Identity;
+    }
+
+    private void SetFullScreen(bool full)
+    {
+        if (full == FullScreen) return;
+        FullScreenCheck.IsChecked = full;
+        if (full)
+        {
+            _beforeFullScreen = WindowState;
+            _chrome = WindowChrome.GetWindowChrome(this);
+            WindowChrome.SetWindowChrome(this, null);
+            Bar.Visibility = Visibility.Collapsed;
+            WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            ExitFullScreen.Visibility = Visibility.Collapsed;
+            Bar.Visibility = Visibility.Visible;
+            WindowState = WindowState.Normal;
+            WindowStyle = WindowStyle.SingleBorderWindow;
+            ResizeMode = ResizeMode.CanResize;
+            WindowChrome.SetWindowChrome(this, _chrome);
+            WindowState = _beforeFullScreen;
+        }
+    }
+
+    private void ShowFeatures(HostFeatures features)
+    {
+        _features = features;
+        bool extras = features.HasFlag(HostFeatures.Extras);
+        const string update = "Atualize o MTDesk no computador remoto para usar este recurso.";
+        FilesButton.IsEnabled = ClipboardCheck.IsEnabled = extras;
+        FilesButton.ToolTip = extras ? "Envia para a área de trabalho do outro computador. Também dá para arrastar." : update;
+        PrivacyButton.IsEnabled = features.HasFlag(HostFeatures.PrivacyAllowed);
+        PrivacyButton.ToolTip = !extras ? update
+            : PrivacyButton.IsEnabled ? "Liga ou desliga a tela preta no computador remoto."
+            : "Para usar a tela preta, ative o modo administrador no computador remoto.";
+        ShareClipboard();
+    }
+
+    private void ShareClipboard()
+    {
+        bool wanted = _saved.Clipboard && _features.HasFlag(HostFeatures.Extras);
+        if (wanted == (_clipboard is not null)) return;
+        if (wanted)
+        {
+            _clipboard = new ClipboardSync(Dispatcher, data => _connection.Send(Msg.Clipboard, data));
+        }
+        else
+        {
+            _clipboard!.Dispose();
+            _clipboard = null;
+        }
+        _connection.Send(Msg.ClipboardSync, [(byte)(wanted ? 1 : 0)]);
+    }
+
+    private void TogglePrivacy()
+    {
+        bool enable = _privacy != PrivacyState.Active;
+        if (enable && !_features.HasFlag(HostFeatures.PrivacyInstalled))
+        {
+            if (!Dialog.Confirm(this, "Ativar a tela preta?",
+                    "A tela do computador remoto fica preta enquanto houver alguém conectado. Para isso é instalado nele " +
+                    "um certificado, criado lá mesmo e removido quando a opção é desativada.", "Ativar", "Cancelar"))
+                return;
+        }
+        PrivacyButton.IsEnabled = false; // até o outro PC responder
+        _connection.Send(Msg.SetPrivacy, [(byte)(enable ? 1 : 0)]);
+    }
+
+    private void ShowPrivacy(PrivacyState state)
+    {
+        _privacy = state;
+        PrivacyDot.Fill = state switch
+        {
+            PrivacyState.Active => Brushes.LimeGreen,
+            PrivacyState.Failed => Brushes.OrangeRed,
+            _ => Brushes.Gray,
+        };
+        if (state == PrivacyState.Active) _features |= HostFeatures.PrivacyInstalled;
+        else if (state == PrivacyState.Off) _features &= ~HostFeatures.PrivacyInstalled;
+        PrivacyButton.IsEnabled = _features.HasFlag(HostFeatures.PrivacyAllowed);
+        ShowBanner(state switch
+        {
+            PrivacyState.Active => "Tela preta ativa no computador remoto",
+            PrivacyState.Failed => "A tela preta falhou: a tela remota está visível",
+            _ => _bannerShown ? "Tela preta desligada" : null,
+        });
+        if (state == PrivacyState.Failed)
+            Dialog.Warn(this, "Tela preta inativa",
+                "A tela do computador remoto está visível para quem estiver diante dele.");
+    }
+
+    private void SaveOptions()
+    {
+        try { Storage.Save(OptionsFile, _saved); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"não salvei as opções da tela remota: {e.Message}");
         }
     }
 
@@ -72,11 +258,8 @@ public partial class RemoteWindow
         _options = options;
         _connection.Send(Msg.Options, options.ToBytes());
         if (!options.Audio) StopSound();
-        try { Storage.Save(OptionsFile, ViewerOptions.From(options)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            Log.Write($"não salvei as opções da tela remota: {e.Message}");
-        }
+        _saved.Take(options);
+        SaveOptions();
     }
 
     private void OnSound(byte[] chunk)
@@ -117,10 +300,12 @@ public sealed class ViewerOptions
     public byte Scale { get; set; } = StreamOptions.Default.Scale;
     public bool RemoteCursor { get; set; } = StreamOptions.Default.RemoteCursor;
     public bool Audio { get; set; }
+    public bool Clipboard { get; set; } = true;
+    public byte Fit { get; set; }
 
     public StreamOptions Apply(StreamOptions options) =>
         options with { Quality = Quality, Fps = Fps, Scale = Scale, RemoteCursor = RemoteCursor, Audio = Audio };
 
-    public static ViewerOptions From(StreamOptions o) =>
-        new() { Quality = o.Quality, Fps = o.Fps, Scale = o.Scale, RemoteCursor = o.RemoteCursor, Audio = o.Audio };
+    public void Take(StreamOptions o) =>
+        (Quality, Fps, Scale, RemoteCursor, Audio) = (o.Quality, o.Fps, o.Scale, o.RemoteCursor, o.Audio);
 }

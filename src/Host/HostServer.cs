@@ -30,9 +30,13 @@ public sealed class HostServer : IDisposable
     private TcpClient? _session;
     private volatile bool _stopped;
 
-    // Vale a partir da próxima conexão.
+    // Vale a partir da próxima conexão. Quem está controlando também pode mudar.
     public volatile bool Privacy;
 
+    // Onde salvar os arquivos recebidos; sem valor, a área de trabalho.
+    public string? FilesFolder { get; set; }
+
+    public event Action<bool>? PrivacyChanged;
     public event Action<IPAddress>? SessionStarted;
     public event Action? SessionEnded;
     public event Action<string>? Log;
@@ -219,22 +223,24 @@ public sealed class HostServer : IDisposable
         var options = StreamOptions.Default;
         Send(Msg.Screens, Encoding.UTF8.GetBytes(ScreenCapture.List()));
 
-        PrivacyScreen? cover = null;
-        void Report(PrivacyState state) => Send(Msg.Privacy, [(byte)state]);
-        if (Privacy)
-        {
-            cover = PrivacyScreen.Start();
-            if (cover is null) Log?.Invoke("Não foi possível mostrar a tela preta.");
-            else
-                cover.Lost += () =>
-                {
-                    Log?.Invoke("A tela preta foi fechada.");
-                    try { Report(PrivacyState.Failed); }
-                    catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { }
-                };
-        }
-        Report(!Privacy ? PrivacyState.Off : cover is null ? PrivacyState.Failed : PrivacyState.Active);
+        var features = HostFeatures.Extras;
+        if (AdminMode.Active)
+            features |= HostFeatures.PrivacyAllowed | (PrivacyScreen.Installed ? HostFeatures.PrivacyInstalled : 0);
+        Send(Msg.Features, [(byte)features]);
 
+        void TrySend(Msg type, byte[] payload)
+        {
+            try { Send(type, payload); }
+            catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { }
+        }
+
+        var cover = new SessionPrivacy(state => TrySend(Msg.Privacy, [(byte)state]), text => Log?.Invoke(text));
+        if (Privacy) cover.Show();
+        else Send(Msg.Privacy, [(byte)PrivacyState.Off]);
+
+        using var files = new FileReceiver(FilesFolder);
+        ClipboardSync? clipboard = null;
+        var copied = Task.CompletedTask;
         var video = new Thread(() => VideoLoop(client, Send, credits, () => Volatile.Read(ref options), stop.Token))
         { IsBackground = true, Name = "video" };
         var sound = new Thread(() => SoundLoop(Send, () => Volatile.Read(ref options).Audio, stop.Token))
@@ -246,7 +252,7 @@ public sealed class HostServer : IDisposable
             while (!_stopped)
             {
                 var (type, p) = Protocol.Read(stream, Protocol.MaxInputMessage);
-                cover?.KeepAlive();
+                cover.KeepAlive();
                 switch (type)
                 {
                     case Msg.Options when p.Length == StreamOptions.Size:
@@ -274,6 +280,43 @@ public sealed class HostServer : IDisposable
                     case Msg.Ping:
                         Send(Msg.Pong, default);
                         break;
+                    case Msg.SetPrivacy when p.Length == 1:
+                        bool wanted = p[0] != 0;
+                        // Assinar a janela leva alguns segundos; a sessão não pode parar para isso.
+                        Task.Run(() =>
+                        {
+                            if (!cover.Toggle(wanted)) return;
+                            Privacy = wanted;
+                            PrivacyChanged?.Invoke(wanted);
+                        });
+                        break;
+                    case Msg.ClipboardSync when p.Length == 1:
+                        clipboard?.Dispose();
+                        clipboard = null;
+                        if (p[0] != 0 && System.Windows.Application.Current is { } app)
+                            clipboard = new ClipboardSync(app.Dispatcher, data =>
+                                copied = copied.ContinueWith(_ => TrySend(Msg.Clipboard, data), TaskScheduler.Default));
+                        break;
+                    case Msg.Clipboard:
+                        clipboard?.Set(p);
+                        break;
+                    case Msg.FileBatch:
+                        files.NewBatch();
+                        break;
+                    case Msg.FileStart:
+                        files.Begin(p);
+                        break;
+                    case Msg.FileChunk:
+                        files.Write(p);
+                        break;
+                    case Msg.FileCancel:
+                        files.Cancel();
+                        break;
+                    case Msg.FileEnd:
+                        var (saved, text) = files.End();
+                        Log?.Invoke(saved ? $"Arquivo recebido: {text}" : $"Falha ao receber arquivo. {text}");
+                        Send(Msg.FileResult, [(byte)(saved ? 1 : 0), .. Encoding.UTF8.GetBytes(text)]);
+                        break;
                     default:
                         throw new InvalidDataException("Mensagem desconhecida.");
                 }
@@ -283,7 +326,8 @@ public sealed class HostServer : IDisposable
         {
             stop.Cancel();
             client.Close();
-            cover?.Dispose();
+            clipboard?.Dispose();
+            cover.Dispose();
             input.ReleaseAll();
             video.Join();
             sound.Join(1000); // o driver de áudio não pode segurar o fim da sessão

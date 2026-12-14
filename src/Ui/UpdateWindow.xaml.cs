@@ -11,7 +11,6 @@ public partial class UpdateWindow : Window
     public UpdateWindow(Updater updater, Release release)
     {
         InitializeComponent();
-        WindowTheme.DarkTitleBar(this);
         Message.Text = $"Versão {release.Version} disponível. Versão instalada: {Updater.CurrentVersion}.";
         UpdateButton.Click += async (_, _) => await InstallAsync(updater, release);
     }

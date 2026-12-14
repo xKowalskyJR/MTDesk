@@ -10,7 +10,13 @@
     <SolidColorBrush x:Key="Accent" Color="#3B76F6" />
     <SolidColorBrush x:Key="AccentHover" Color="#5B8EFF" />
 
-    <Style x:Key="AppWindow" TargetType="Window">
+    <Style x:Key="Glyph" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="BaseWindow" TargetType="Window">
         <Setter Property="Background" Value="{StaticResource Background}" />
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="FontFamily" Value="Segoe UI" />
@@ -19,10 +25,112 @@
         <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
     </Style>
 
-    <Style x:Key="Glyph" TargetType="TextBlock">
+    <Style x:Key="CaptionButton" TargetType="Button">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
-        <Setter Property="HorizontalAlignment" Value="Center" />
-        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Width" Value="46" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Body" Background="Transparent">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Body" Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Tag" Value="{StaticResource SurfaceHover}" />
+    </Style>
+
+    <ControlTemplate x:Key="WindowButtons" TargetType="Control">
+        <StackPanel Orientation="Horizontal">
+            <Button x:Name="Minimize" Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="Minimizar"
+                    Command="{x:Static SystemCommands.MinimizeWindowCommand}" />
+            <Button x:Name="Maximize" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximizar"
+                    Command="{x:Static SystemCommands.MaximizeWindowCommand}" />
+            <Button Style="{StaticResource CaptionButton}" Content="&#xE8BB;" ToolTip="Fechar" Tag="#C42B1C"
+                    Command="{x:Static SystemCommands.CloseWindowCommand}" />
+        </StackPanel>
+        <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                <Setter TargetName="Maximize" Property="Content" Value="&#xE923;" />
+                <Setter TargetName="Maximize" Property="ToolTip" Value="Restaurar" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ResizeMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="CanMinimize">
+                <Setter TargetName="Maximize" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding ResizeMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="NoResize">
+                <Setter TargetName="Minimize" Property="Visibility" Value="Collapsed" />
+                <Setter TargetName="Maximize" Property="Visibility" Value="Collapsed" />
+            </DataTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- Janela com a barra de título do próprio programa. -->
+    <Style x:Key="AppWindow" TargetType="Window" BasedOn="{StaticResource BaseWindow}">
+        <Setter Property="WindowChrome.WindowChrome">
+            <Setter.Value>
+                <WindowChrome CaptionHeight="34" ResizeBorderThickness="5" GlassFrameThickness="0,0,0,1"
+                              CornerRadius="0" UseAeroCaptionButtons="False" />
+            </Setter.Value>
+        </Setter>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{StaticResource Border}"
+                            BorderThickness="1">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Height="34" Background="{StaticResource Surface}">
+                                <DockPanel>
+                                    <Control DockPanel.Dock="Right" Template="{StaticResource WindowButtons}" Focusable="False"
+                                             WindowChrome.IsHitTestVisibleInChrome="True" />
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="14"
+                                               Foreground="{StaticResource Accent}" Margin="12,0,8,0" />
+                                    <TextBlock Text="{TemplateBinding Title}" VerticalAlignment="Center" FontSize="12" />
+                                </DockPanel>
+                            </Border>
+                            <AdornerDecorator>
+                                <ContentPresenter />
+                            </AdornerDecorator>
+                        </DockPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="Frame" Property="Margin" Value="7" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Para a tela remota, que junta a barra de título com os menus. -->
+    <Style x:Key="BarelessWindow" TargetType="Window" BasedOn="{StaticResource BaseWindow}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Window">
+                    <Border x:Name="Frame" Background="{TemplateBinding Background}">
+                        <AdornerDecorator>
+                            <ContentPresenter />
+                        </AdornerDecorator>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="WindowState" Value="Maximized">
+                            <Setter TargetName="Frame" Property="Margin" Value="7" />
+                        </Trigger>
+                        <Trigger Property="WindowStyle" Value="None">
+                            <Setter TargetName="Frame" Property="Margin" Value="0" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style TargetType="ProgressBar">
@@ -221,7 +329,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Body" Background="Transparent" CornerRadius="7" Padding="18,6">
+                    <Border x:Name="Body" Background="Transparent" CornerRadius="7" Padding="11,6">
                         <ContentPresenter />
                     </Border>
                     <ControlTemplate.Triggers>
@@ -257,6 +365,106 @@
         <Setter Property="Padding" Value="14" />
         <Setter Property="TextElement.Foreground" Value="{StaticResource Text}" />
         <Setter Property="TextElement.FontSize" Value="13" />
+    </Style>
+
+    <!-- Linha de menu: ícone, texto e marca de selecionado. -->
+    <ControlTemplate x:Key="MenuRow" TargetType="ToggleButton">
+        <Border x:Name="Body" Background="Transparent" CornerRadius="7" Padding="10,8" MinWidth="230">
+            <DockPanel>
+                <TextBlock x:Name="Check" DockPanel.Dock="Right" Style="{StaticResource Glyph}" Text="&#xE73E;" Margin="18,0,0,0"
+                           Foreground="{StaticResource Accent}" Visibility="Hidden" />
+                <ContentPresenter VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Body" Property="Background" Value="{StaticResource SurfaceHover}" />
+            </Trigger>
+            <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Check" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Body" Property="Opacity" Value="0.4" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <Style x:Key="MenuChoice" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template" Value="{StaticResource MenuRow}" />
+    </Style>
+
+    <Style x:Key="MenuToggle" TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template" Value="{StaticResource MenuRow}" />
+    </Style>
+
+    <!-- Botão da barra da tela remota que não abre painel. -->
+    <Style x:Key="BarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="11,6" />
+        <Setter Property="Margin" Value="2,0" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Body" Background="{TemplateBinding Background}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Body" Property="Background" Value="{StaticResource SurfaceHover}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Body" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ContextMenu">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="FontFamily" Value="Segoe UI" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Border}" BorderThickness="1"
+                            CornerRadius="9" Padding="5">
+                        <StackPanel IsItemsHost="True" />
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="MenuItem">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="Body" Background="Transparent" CornerRadius="6" Padding="10,8" MinWidth="170">
+                        <StackPanel Orientation="Horizontal">
+                            <ContentPresenter ContentSource="Icon" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <ContentPresenter ContentSource="Header" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Body" Property="Background" Value="{StaticResource SurfaceHover}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <Style x:Key="DeviceItem" TargetType="ListBoxItem">

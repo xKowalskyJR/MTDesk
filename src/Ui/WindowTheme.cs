@@ -1,23 +1,33 @@
-using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
+using System.Windows.Input;
 
 namespace MTDesk.Ui;
 
+// Botões da barra de título própria.
 public static class WindowTheme
 {
-    public static void DarkTitleBar(Window window) =>
-        window.SourceInitialized += (_, _) =>
+    private static bool _registered;
+
+    public static void Register()
+    {
+        if (_registered) return;
+        _registered = true;
+        Bind(SystemCommands.MinimizeWindowCommand, SystemCommands.MinimizeWindow);
+        Bind(SystemCommands.CloseWindowCommand, SystemCommands.CloseWindow);
+        Bind(SystemCommands.MaximizeWindowCommand, window =>
         {
-            int enabled = 1;
-            var handle = new WindowInteropHelper(window).Handle;
-            DwmSetWindowAttribute(handle, 20, ref enabled, sizeof(int));
+            if (window.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(window);
+            else SystemCommands.MaximizeWindow(window);
+        });
+        // Sem isto, janelas que se ajustam ao conteúdo nascem com sobra por causa da barra própria.
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) =>
+            {
+                if (sender is Window { SizeToContent: not SizeToContent.Manual } window) window.InvalidateMeasure();
+            }));
+    }
 
-            // Sem isto a barra de título usa a cor de destaque do Windows.
-            int caption = 0x00181311;
-            DwmSetWindowAttribute(handle, 35, ref caption, sizeof(int));
-        };
-
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
+    private static void Bind(ICommand command, Action<Window> action) =>
+        CommandManager.RegisterClassCommandBinding(typeof(Window),
+            new CommandBinding(command, (sender, _) => action((Window)sender)));
 }
