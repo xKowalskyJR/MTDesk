@@ -1,6 +1,6 @@
 # MTDesk
 
-Programinha pra controlar um PC Windows a partir de outro. É um `.exe` só, não pede cadastro e não passa por servidor nenhum.
+Controle um PC Windows a partir de outro. É um `.exe` só, não pede cadastro e não passa por servidor nenhum.
 
 Aviso logo de cara: isso aqui foi feito em vibecoding. Quem escreveu o código foi uma IA, eu fui pedindo o que queria. Ninguém fez auditoria de segurança, então use por sua conta e risco, de preferência só entre PCs seus.
 
