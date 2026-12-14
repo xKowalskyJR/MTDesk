@@ -40,7 +40,7 @@ public sealed class ScreenCapture : IDisposable
     // Devolve só o que mudou desde o quadro anterior, ou null se nada mudou.
     // Formato: largura, altura e quantidade (2 bytes cada); para cada pedaço, x, y, largura, altura
     // (2 bytes cada), tamanho (4 bytes) e o JPEG.
-    public byte[]? Capture(StreamOptions options)
+    public byte[]? Capture(StreamOptions options, byte quality)
     {
         var bounds = BoundsOf(options.Screen);
         // O que, ao mudar, obriga a mandar a tela inteira.
@@ -82,7 +82,7 @@ public sealed class ScreenCapture : IDisposable
             (_current, _previous) = (_previous, _current);
             _size = bitmap.Size;
             _sent = wanted;
-            return areas.Count == 0 ? null : Pack(data, areas, options.Quality);
+            return areas.Count == 0 ? null : Pack(data, areas, quality);
         }
         finally
         {

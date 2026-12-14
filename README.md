@@ -8,15 +8,15 @@ Aviso logo de cara: isso aqui foi feito em vibecoding. Quem escreveu o código f
 
 Baixe o `MTDesk.exe` em [Releases](../../releases) e deixe nos dois PCs, numa pasta fixa onde dê pra gravar (tipo `C:\MTDesk`). O Windows pode reclamar na primeira vez porque o executável não tem certificado de assinatura de código.
 
-No computador que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou um IP seu em outra rede), vá na aba "Este computador", crie uma senha de pelo menos 8 caracteres e clique em "Permitir acesso". Libere no firewall quando ele perguntar.
+No computador que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou um IP seu em outra rede), vá em "Este computador", crie uma senha de pelo menos 8 caracteres e clique em "Permitir acesso". Libere no firewall quando ele perguntar.
 
-No outro, na aba "Computadores", clique em "Adicionar", coloque o IP e a senha e dê dois cliques no computador. A lista mostra quem está online e quem está offline.
+No outro, em "Computadores", clique em "Adicionar computador", coloque o IP e a senha e clique na imagem do cartão. Cada cartão mostra se o PC está online e a última tela vista nele (guardada cifrada no seu PC).
 
 Em cima da tela remota fica a barra: qual monitor ver, ajustes de imagem (qualidade, resolução, quadros por segundo e tamanho na janela), opções (cursor, som, área de transferência, tela cheia), tela preta e envio de arquivo. O menu principal se esconde enquanto o acesso está aberto.
 
-Texto e imagem copiados em um PC podem ser colados no outro. Para mandar arquivos ou pastas, arraste para cima da tela remota: eles caem na área de trabalho do computador controlado, sem sobrescrever nada. Os dois PCs precisam estar na versão 1.2.0 ou mais nova.
+Texto e imagem copiados em um PC podem ser colados no outro. Para mandar arquivos ou pastas, arraste para cima da tela remota: eles caem na área de trabalho do computador controlado, sem sobrescrever nada. No sentido contrário, arraste um arquivo na tela remota e solte fora da imagem (na barra de cima ou fora da janela): o programa pergunta se você quer receber. Os dois PCs precisam estar na versão 1.3.0 ou mais nova.
 
-Fechar a janela no X deixa o MTDesk na bandeja, ainda funcionando. A engrenagem no rodapé desliga isso e tem o botão de sair.
+Fechar a janela no X deixa o MTDesk na bandeja, ainda funcionando. Em "Configurações" dá para desligar isso, sair, trocar entre tema escuro e claro e entre português e inglês.
 
 Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele também procura versão nova no GitHub e se atualiza.
 
@@ -25,6 +25,7 @@ Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele tam
 - Não controla a tela de bloqueio nem a janela de confirmação do administrador (UAC).
 - Em programas abertos como administrador (o Gerenciador de Tarefas é um), mouse e teclado só funcionam se o PC controlado estiver com "Controlar programas de administrador" marcado.
 - Mostra um monitor por vez.
+- Em internet lenta a imagem perde qualidade enquanto se mexe e volta a ficar nítida quando para.
 - A imagem vai em JPEG, então pra jogar não serve.
 
 ## Modo administrador

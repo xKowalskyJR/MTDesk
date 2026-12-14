@@ -1,18 +1,19 @@
 <Window x:Class="MTDesk.Ui.DeviceWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:MTDesk.Ui"
         Width="360" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Style="{StaticResource AppWindow}">
     <StackPanel Margin="20">
-        <TextBlock Style="{StaticResource Caption}" Text="Nome" />
+        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Nome'}" />
         <TextBox x:Name="NameInput" />
-        <TextBlock Style="{StaticResource Caption}" Text="Endereço IP" Margin="0,12,0,5" />
+        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Endereço IP'}" Margin="0,12,0,5" />
         <TextBox x:Name="AddressInput" />
-        <TextBlock Style="{StaticResource Caption}" Text="Senha" Margin="0,12,0,5" />
+        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Senha'}" Margin="0,12,0,5" />
         <PasswordBox x:Name="PasswordInput" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button Content="Cancelar" IsCancel="True" Margin="0,0,8,0" />
-            <Button x:Name="SaveButton" Content="Salvar" IsDefault="True" Style="{StaticResource Primary}" />
+            <Button Content="{ui:Tr 'Cancelar'}" IsCancel="True" Margin="0,0,8,0" />
+            <Button x:Name="SaveButton" Content="{ui:Tr 'Salvar'}" IsDefault="True" Style="{StaticResource Primary}" />
         </StackPanel>
     </StackPanel>
 </Window>

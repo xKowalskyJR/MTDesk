@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -20,6 +21,13 @@ public sealed class DeviceRow(Device device) : INotifyPropertyChanged
     public string Name => Device.Name;
     public string Address => Device.Address;
     public bool Checking { get; set; }
+    public ImageSource? Preview { get; private set; } = Previews.Load(device.Address);
+
+    public void ReloadPreview()
+    {
+        Preview = Previews.Load(Device.Address);
+        Refresh();
+    }
 
     public DeviceStatus Status
     {
@@ -31,7 +39,7 @@ public sealed class DeviceRow(Device device) : INotifyPropertyChanged
     {
         DeviceStatus.Online => "Online",
         DeviceStatus.Offline => "Offline",
-        _ => "Verificando...",
+        _ => Loc.T("Verificando..."),
     };
 
     public Brush Color => _status switch
@@ -46,7 +54,7 @@ public sealed class DeviceRow(Device device) : INotifyPropertyChanged
 
 public partial class MainWindow
 {
-    private const string DeviceHint = "Clique duas vezes em um computador para conectar.";
+    private const string DeviceHint = "Clique na imagem de um computador para conectar.";
 
     private readonly ObservableCollection<DeviceRow> _rows = new();
     private readonly DispatcherTimer _deviceTimer = new() { Interval = TimeSpan.FromSeconds(5) };
@@ -62,10 +70,9 @@ public partial class MainWindow
         DeviceList.ItemsSource = _rows;
         UpdateEmptyText();
 
+        Hint.Text = Loc.T(DeviceHint);
         AddButton.Click += (_, _) => AddDevice();
-        EditButton.Click += (_, _) => EditDevice();
-        RemoveButton.Click += (_, _) => RemoveDevice();
-        ConnectButton.Click += async (_, _) => await ConnectAsync();
+        DeviceList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(OnCardButton));
         DeviceList.MouseDoubleClick += async (_, e) =>
         {
             if (e.OriginalSource is DependencyObject source &&
@@ -78,6 +85,34 @@ public partial class MainWindow
             else if (e.Key == Key.Delete) RemoveDevice();
         };
         _deviceTimer.Tick += (_, _) => CheckDevices();
+    }
+
+    // Os botões de dentro do cartão: conectar, transferir arquivos e o menu.
+    private async void OnCardButton(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not Button { Tag: string action, DataContext: DeviceRow row } button) return;
+        DeviceList.SelectedItem = row;
+        if (action == "connect") await ConnectAsync();
+        else if (action == "files") await ConnectAsync(sendFiles: true);
+        else if (action == "menu") ShowDeviceMenu(button);
+    }
+
+    private void ShowDeviceMenu(Button button)
+    {
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        void Add(string glyph, string text, Action action)
+        {
+            var item = new MenuItem
+            {
+                Header = text,
+                Icon = new TextBlock { Style = (Style)FindResource("Glyph"), Text = glyph },
+            };
+            item.Click += (_, _) => action();
+            menu.Items.Add(item);
+        }
+        Add("\uE70F", Loc.T("Editar"), EditDevice);
+        Add("\uE74D", Loc.T("Remover"), RemoveDevice);
+        menu.IsOpen = true;
     }
 
     private void StartDevices()
@@ -120,7 +155,10 @@ public partial class MainWindow
         if (SelectedRow is not { } row) return;
         var dialog = new DeviceWindow(row.Device) { Owner = this };
         if (dialog.ShowDialog() != true) return;
+        var before = row.Address;
         dialog.CopyTo(row.Device);
+        if (before != row.Address) Previews.Delete(before);
+        row.ReloadPreview();
         row.Status = DeviceStatus.Checking;
         SaveDevices();
         CheckDevice(row);
@@ -129,8 +167,9 @@ public partial class MainWindow
     private void RemoveDevice()
     {
         if (SelectedRow is not { } row) return;
-        if (!Dialog.Confirm(this, "Remover computador?", $"\"{row.Name}\" será removido da lista.", "Remover", "Cancelar")) return;
+        if (!Dialog.Confirm(this, Loc.T("Remover computador?"), Loc.F("\"{0}\" será removido da lista.", row.Name), Loc.T("Remover"), Loc.T("Cancelar"))) return;
         _rows.Remove(row);
+        Previews.Delete(row.Address);
         SaveDevices();
     }
 
@@ -140,7 +179,7 @@ public partial class MainWindow
         try { Storage.Save(Device.FileName, _rows.Select(r => r.Device).ToList()); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Warn($"Não foi possível salvar a lista: {e.Message}");
+            Warn(Loc.F("Não foi possível salvar a lista: {0}", e.Message));
         }
     }
 
@@ -159,23 +198,25 @@ public partial class MainWindow
         Hide();
     }
 
-    private async Task ConnectAsync()
+    private async Task ConnectAsync(bool sendFiles = false)
     {
         if (_connecting || SelectedRow is not { } row) return;
         var password = Storage.Unprotect(row.Device.ProtectedPassword);
         if (password.Length == 0)
         {
-            Warn("Não foi possível ler a senha salva. Edite o computador e informe a senha novamente.");
+            Warn(Loc.T("Não foi possível ler a senha salva. Edite o computador e informe a senha novamente."));
             return;
         }
 
         _connecting = true;
-        ConnectButton.IsEnabled = false;
-        Hint.Text = $"Conectando em {row.Name}...";
+        DeviceList.IsEnabled = false;
+        Hint.Text = Loc.F("Conectando em {0}...", row.Name);
         try
         {
             var connection = await RemoteConnection.ConnectAsync(row.Device.Address, Protocol.DefaultPort, password);
-            OpenRemote(new RemoteWindow(connection, row.Name));
+            var remote = new RemoteWindow(connection, row.Name) { PreviewKey = row.Address, SendWhenReady = sendFiles };
+            remote.Closed += (_, _) => row.ReloadPreview();
+            OpenRemote(remote);
         }
         catch (Exception e) when (e is IOException or SocketException or InvalidDataException or ArgumentException)
         {
@@ -184,8 +225,8 @@ public partial class MainWindow
         finally
         {
             _connecting = false;
-            ConnectButton.IsEnabled = true;
-            Hint.Text = DeviceHint;
+            DeviceList.IsEnabled = true;
+            Hint.Text = Loc.T(DeviceHint);
         }
     }
 }

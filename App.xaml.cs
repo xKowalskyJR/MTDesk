@@ -15,6 +15,9 @@ public partial class App : Application
     {
         base.OnStartup(e);
         WindowTheme.Register();
+        var saved = Settings.Load();
+        Loc.Current.English = saved.English;
+        Appearance.Apply(saved.LightTheme);
         WaitForPreviousVersion(e.Args);
 
         if (e.Args.Contains(AdminMode.InstallArgument))
@@ -24,7 +27,7 @@ public partial class App : Application
                 or System.ComponentModel.Win32Exception)
             {
                 Log.Write($"modo administrador: {error}");
-                Dialog.Warn(null, "Não foi possível ativar o modo administrador", error.Message);
+                Dialog.Warn(null, Loc.T("Não foi possível ativar o modo administrador"), error.Message);
             }
             Shutdown();
             return;
@@ -56,7 +59,7 @@ public partial class App : Application
         DispatcherUnhandledException += (_, args) =>
         {
             Log.Write(args.Exception.ToString());
-            Dialog.Warn(null, "Erro inesperado", args.Exception.Message);
+            Dialog.Warn(null, Loc.T("Erro inesperado"), args.Exception.Message);
             args.Handled = true;
         };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Log.Write(args.ExceptionObject.ToString() ?? "erro");

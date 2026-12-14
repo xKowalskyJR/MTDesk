@@ -23,6 +23,9 @@ public partial class RemoteWindow : Window
     private IntPtr _handle;
     private WriteableBitmap? _canvas;
 
+    // Com que chave guardar a última imagem, para o cartão do computador.
+    public string? PreviewKey { get; set; }
+
     public RemoteWindow(RemoteConnection connection, string name)
     {
         _connection = connection;
@@ -38,7 +41,7 @@ public partial class RemoteWindow : Window
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
             if (!IsLoaded) return;
-            Dialog.Info(this, "Conexão encerrada", reason);
+            Dialog.Info(this, Loc.T("Conexão encerrada"), reason);
             Close();
         });
 
@@ -56,7 +59,7 @@ public partial class RemoteWindow : Window
         {
             _handle = new WindowInteropHelper(this).Handle;
             HwndSource.FromHwnd(_handle)!.AddHook(WindowMessages);
-            AcceptDrops(_handle);
+            FileDrop.Accept(_handle);
             ApplyFit();
             ComponentDispatcher.ThreadPreprocessMessage += OnKeyboard;
         };
@@ -66,6 +69,7 @@ public partial class RemoteWindow : Window
         Closed += (_, _) =>
         {
             ComponentDispatcher.ThreadPreprocessMessage -= OnKeyboard;
+            if (PreviewKey is not null && _canvas is not null) Previews.Save(PreviewKey, _canvas);
             ReleaseAll();
             StopSound();
             _sending?.Cancel();
@@ -160,7 +164,7 @@ public partial class RemoteWindow : Window
 
     private IntPtr WindowMessages(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message == WM_DROPFILES)
+        if (message == FileDrop.WM_DROPFILES)
         {
             ReadDrop(wParam);
             handled = true;
@@ -211,6 +215,10 @@ public partial class RemoteWindow : Window
         var button = Convert(e.ChangedButton);
         if (!_buttons.Remove(button)) return;
         if (TryMap(e.GetPosition(Screen), true, out var p)) _last = p;
+        // Solto fora da imagem: se era um arquivo sendo arrastado, o outro PC oferece enviá-lo.
+        var at = e.GetPosition(Surface);
+        if (button == MouseButtons.Left && (at.X < 0 || at.Y < 0 || at.X > Surface.ActualWidth || at.Y > Surface.ActualHeight))
+            RequestDragOut();
         SendButton(button, false, _last);
         if (_buttons.Count == 0) Surface.ReleaseMouseCapture();
     }

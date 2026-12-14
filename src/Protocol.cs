@@ -35,6 +35,10 @@ public enum Msg : byte
     FileEnd = 33,
     FileCancel = 34,
     FileResult = 35,
+    DragOut = 36,
+    FileOffer = 37,
+    FileAccept = 38,
+    FileDone = 39,
 }
 
 // Estado da tela preta, avisado a quem está controlando.
@@ -42,7 +46,7 @@ public enum PrivacyState : byte { Off = 0, Active = 1, Failed = 2 }
 
 // O que o computador controlado aceita. Quem controla só usa o que foi anunciado.
 [Flags]
-public enum HostFeatures : byte { None = 0, Extras = 1, PrivacyAllowed = 2, PrivacyInstalled = 4 }
+public enum HostFeatures : byte { None = 0, Extras = 1, PrivacyAllowed = 2, PrivacyInstalled = 4, SendsFiles = 8 }
 
 public enum AuthStatus : byte { Ok = 0, WrongPassword = 1, Locked = 2, Busy = 3 }
 

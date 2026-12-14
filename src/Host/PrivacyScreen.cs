@@ -201,7 +201,7 @@ public sealed class PrivacyScreen : IDisposable
             using var process = Process.Start(info)!;
             var errors = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(60_000) || process.ExitCode != 0)
-                throw new InvalidOperationException("O Windows não assinou a janela de privacidade. " +
+                throw new InvalidOperationException(Loc.T("O Windows não assinou a janela de privacidade. ") +
                     (errors.IsCompleted ? errors.Result.Trim() : ""));
         }
         finally
@@ -228,13 +228,13 @@ public sealed class SessionPrivacy(Action<PrivacyState> report, Action<string> l
                 var cover = PrivacyScreen.Start();
                 if (cover is null)
                 {
-                    log("Não foi possível mostrar a tela preta.");
+                    log(Loc.T("Não foi possível mostrar a tela preta."));
                     report(PrivacyState.Failed);
                     return;
                 }
                 cover.Lost += () =>
                 {
-                    log("A tela preta foi fechada.");
+                    log(Loc.T("A tela preta foi fechada."));
                     report(PrivacyState.Failed);
                 };
                 _cover = cover;
@@ -253,17 +253,17 @@ public sealed class SessionPrivacy(Action<PrivacyState> report, Action<string> l
             {
                 if (on)
                 {
-                    if (!AdminMode.Active) throw new InvalidOperationException("O modo administrador está desligado.");
+                    if (!AdminMode.Active) throw new InvalidOperationException(Loc.T("O modo administrador está desligado."));
                     if (!PrivacyScreen.Installed) PrivacyScreen.Install();
                     Show();
-                    log("Tela preta ligada remotamente.");
+                    log(Loc.T("Tela preta ligada remotamente."));
                 }
                 else
                 {
                     _cover?.Dispose();
                     _cover = null;
                     if (AdminMode.Active) PrivacyScreen.Remove();
-                    log("Tela preta desligada remotamente.");
+                    log(Loc.T("Tela preta desligada remotamente."));
                     report(PrivacyState.Off);
                 }
                 return true;
@@ -271,7 +271,7 @@ public sealed class SessionPrivacy(Action<PrivacyState> report, Action<string> l
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
                 or System.Security.Cryptography.CryptographicException or System.ComponentModel.Win32Exception)
             {
-                log($"Não foi possível mudar a tela preta: {e.Message}");
+                log(Loc.F("Não foi possível mudar a tela preta: {0}", e.Message));
                 report(on ? PrivacyState.Failed : _cover is null ? PrivacyState.Off : PrivacyState.Active);
                 return false;
             }

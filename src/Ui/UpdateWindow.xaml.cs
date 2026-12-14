@@ -11,7 +11,7 @@ public partial class UpdateWindow : Window
     public UpdateWindow(Updater updater, Release release)
     {
         InitializeComponent();
-        Message.Text = $"Versão {release.Version} disponível. Versão instalada: {Updater.CurrentVersion}.";
+        Message.Text = Loc.F("Versão {0} disponível. Versão instalada: {1}.", release.Version, Updater.CurrentVersion);
         UpdateButton.Click += async (_, _) => await InstallAsync(updater, release);
     }
 
@@ -27,16 +27,16 @@ public partial class UpdateWindow : Window
         _installing = true;
         Buttons.Visibility = Visibility.Collapsed;
         ProgressPanel.Visibility = Visibility.Visible;
-        Heading.Text = "Atualizando...";
+        Heading.Text = Loc.T("Atualizando...");
 
         var progress = new Progress<(long Done, long? Total)>(p =>
         {
             const double MB = 1024 * 1024;
             Progress.IsIndeterminate = p.Total is null;
             if (p.Total is > 0) Progress.Value = 100.0 * p.Done / p.Total.Value;
-            ProgressText.Text = p.Total is null ? $"Baixando {p.Done / MB:F0} MB"
-                : p.Done < p.Total ? $"Baixando {p.Done / MB:F0} de {p.Total / MB:F0} MB"
-                : "Verificando a assinatura e instalando...";
+            ProgressText.Text = p.Total is null ? Loc.F("Baixando {0:F0} MB", p.Done / MB)
+                : p.Done < p.Total ? Loc.F("Baixando {0:F0} de {1:F0} MB", p.Done / MB, p.Total / MB)
+                : Loc.T("Verificando a assinatura e instalando...");
         });
         try
         {
@@ -47,12 +47,12 @@ public partial class UpdateWindow : Window
         catch (Exception e) when (Updater.IsExpected(e))
         {
             _installing = false;
-            Heading.Text = "Não foi possível atualizar";
+            Heading.Text = Loc.T("Não foi possível atualizar");
             Message.Text = e.Message;
             ProgressPanel.Visibility = Visibility.Collapsed;
             Buttons.Visibility = Visibility.Visible;
-            UpdateButton.Content = "Tentar novamente";
-            LaterButton.Content = "Fechar";
+            UpdateButton.Content = Loc.T("Tentar novamente");
+            LaterButton.Content = Loc.T("Fechar");
         }
     }
 }

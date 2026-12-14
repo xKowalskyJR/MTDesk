@@ -12,7 +12,7 @@ public static class Network
     {
         NetworkMode.Radmin => "Radmin VPN",
         NetworkMode.Tailscale => "Tailscale",
-        _ => "IP próprio",
+        _ => Loc.T("IP próprio"),
     };
 
     // A consulta às placas pode levar vários segundos em alguns PCs: nunca chamar na thread da janela.

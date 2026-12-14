@@ -116,7 +116,7 @@ public static class AdminMode
         File.WriteAllText(file, TaskXml(identity.User!.Value, Executable, logon), Encoding.Unicode);
         int result = Tasks($"/Create /F /TN \"{name}\" /XML \"{file}\"");
         File.Delete(file);
-        if (result != 0) throw new InvalidOperationException("O Windows não criou a tarefa de inicialização.");
+        if (result != 0) throw new InvalidOperationException(Loc.T("O Windows não criou a tarefa de inicialização."));
     }
 
     public static string TaskXml(string user, string executable, bool logon)

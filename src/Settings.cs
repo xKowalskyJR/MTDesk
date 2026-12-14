@@ -9,6 +9,8 @@ public sealed class Settings
     public bool StartWithWindows { get; set; }
     public bool PrivacyScreen { get; set; }
     public bool CloseToTray { get; set; } = true;
+    public bool English { get; set; }
+    public bool LightTheme { get; set; }
     public string ProtectedPassword { get; set; } = "";
 
     public static Settings Load() => Storage.Load<Settings>(FileName);

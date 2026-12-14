@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -7,7 +8,7 @@ using System.Text;
 
 namespace MTDesk.Client;
 
-public sealed class RemoteConnection : IDisposable
+public sealed class RemoteConnection : IDisposable, IFileChannel
 {
     private readonly TcpClient _client;
     private readonly SslStream _stream;
@@ -26,6 +27,9 @@ public sealed class RemoteConnection : IDisposable
     public event Action<byte[]>? ClipboardReceived;
     public event Action<bool, string>? FileResultReceived;
     public event Action<string>? Closed;
+    // Arquivos vindos do outro computador; as partes chegam na thread de leitura, em ordem.
+    public event Action<long, int, string>? FileOffered;
+    public event Action<Msg, byte[]>? FilePartReceived;
 
     // Cancelado quando não há mais como enviar nada.
     public CancellationToken Disconnected => _closed.Token;
@@ -45,7 +49,7 @@ public sealed class RemoteConnection : IDisposable
             try { await client.ConnectAsync(host, port, timeout.Token); }
             catch (Exception e) when (e is OperationCanceledException or SocketException)
             {
-                throw new IOException("O computador remoto não respondeu. Verifique o endereço IP, a rede, o firewall e se o acesso está permitido nele.");
+                throw new IOException(Loc.T("O computador remoto não respondeu. Verifique o endereço IP, a rede, o firewall e se o acesso está permitido nele."));
             }
             client.NoDelay = true;
             client.ReceiveTimeout = client.SendTimeout = 10_000;
@@ -76,13 +80,13 @@ public sealed class RemoteConnection : IDisposable
         }
         catch (Exception e) when (e is IOException or AuthenticationException)
         {
-            throw new IOException("O computador remoto encerrou a conexão. Verifique se ambos estão na mesma rede e na mesma versão do MTDesk.");
+            throw new IOException(Loc.T("O computador remoto encerrou a conexão. Verifique se ambos estão na mesma rede e na mesma versão do MTDesk."));
         }
         if (hello.Type == Msg.AuthResult) throw Refused(hello.Payload);
 
         int expected = Protocol.Magic.Length + Protocol.SaltSize + Protocol.NonceSize;
         if (hello.Type != Msg.Hello || hello.Payload.Length != expected || !hello.Payload.AsSpan(0, 4).SequenceEqual(Protocol.Magic))
-            throw new IOException("O computador remoto não está executando uma versão compatível do MTDesk.");
+            throw new IOException(Loc.T("O computador remoto não está executando uma versão compatível do MTDesk."));
 
         var certificateHash = stream.RemoteCertificate!.GetCertHash(HashAlgorithmName.SHA256);
         var salt = hello.Payload[4..(4 + Protocol.SaltSize)];
@@ -93,22 +97,22 @@ public sealed class RemoteConnection : IDisposable
             [.. clientNonce, .. Protocol.Proof(key, "client", certificateHash, serverNonce, clientNonce)]);
 
         var (type, result) = Protocol.Read(stream, Protocol.MaxHandshakeMessage);
-        if (type != Msg.AuthResult || result.Length < 1) throw new IOException("Resposta inesperada do computador remoto.");
+        if (type != Msg.AuthResult || result.Length < 1) throw new IOException(Loc.T("Resposta inesperada do computador remoto."));
         if (result[0] != (byte)AuthStatus.Ok) throw Refused(result);
         if (!CryptographicOperations.FixedTimeEquals(
                 result.AsSpan(1), Protocol.Proof(key, "server", certificateHash, clientNonce, serverNonce)))
-            throw new IOException("Não foi possível validar a identidade do computador remoto.");
+            throw new IOException(Loc.T("Não foi possível validar a identidade do computador remoto."));
 
         return new RemoteConnection(client, stream);
     }
 
-    private static IOException Refused(byte[] result) => new((result.Length > 0 ? (AuthStatus)result[0] : 0) switch
+    private static IOException Refused(byte[] result) => new(Loc.T((result.Length > 0 ? (AuthStatus)result[0] : 0) switch
     {
         AuthStatus.WrongPassword => "Senha incorreta.",
         AuthStatus.Locked => "Muitas tentativas incorretas. Aguarde 5 minutos.",
         AuthStatus.Busy => "Já existe uma conexão ativa nesse computador.",
         _ => "Conexão recusada.",
-    });
+    }));
 
     public void Start()
     {
@@ -148,12 +152,17 @@ public sealed class RemoteConnection : IDisposable
                 else if (type == Msg.Clipboard && payload.Length <= Protocol.MaxClipboard) ClipboardReceived?.Invoke(payload);
                 else if (type == Msg.FileResult && payload.Length >= 1)
                     FileResultReceived?.Invoke(payload[0] != 0, Encoding.UTF8.GetString(payload, 1, payload.Length - 1));
+                else if (type == Msg.FileOffer && payload.Length > 12)
+                    FileOffered?.Invoke(BinaryPrimitives.ReadInt64LittleEndian(payload),
+                        BinaryPrimitives.ReadInt32LittleEndian(payload.AsSpan(8)), Encoding.UTF8.GetString(payload, 12, payload.Length - 12));
+                else if (type is Msg.FileBatch or Msg.FileStart or Msg.FileChunk or Msg.FileEnd or Msg.FileCancel or Msg.FileDone)
+                    FilePartReceived?.Invoke(type, payload);
             }
         }
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
         {
             _closed.Cancel();
-            if (!_disposed) Closed?.Invoke("A conexão foi perdida ou encerrada pelo computador remoto.");
+            if (!_disposed) Closed?.Invoke(Loc.T("A conexão foi perdida ou encerrada pelo computador remoto."));
         }
     }
 
@@ -161,10 +170,16 @@ public sealed class RemoteConnection : IDisposable
     {
         try
         {
-            foreach (var (type, payload) in _outgoing.GetConsumingEnumerable())
+            foreach (var item in _outgoing.GetConsumingEnumerable())
             {
-                Protocol.Write(_stream, type, payload);
-                if (type == Msg.FileChunk) _bulk.Release();
+                var (type, payload) = item;
+                // Com a rede atrasada, só a última posição do mouse interessa.
+                while (type == Msg.MouseMove && _outgoing.TryTake(out var next))
+                {
+                    if (next.Type != Msg.MouseMove) Write(type, payload);
+                    (type, payload) = next;
+                }
+                Write(type, payload);
             }
         }
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidOperationException)
@@ -175,6 +190,12 @@ public sealed class RemoteConnection : IDisposable
             _client.Close();
             _closed.Cancel();
         }
+    }
+
+    private void Write(Msg type, byte[] payload)
+    {
+        Protocol.Write(_stream, type, payload);
+        if (type == Msg.FileChunk) _bulk.Release();
     }
 
     // O socket é fechado pela thread de envio, depois de esvaziar a fila (teclas soltas inclusive).

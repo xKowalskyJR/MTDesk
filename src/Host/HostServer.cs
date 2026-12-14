@@ -13,7 +13,6 @@ namespace MTDesk.Host;
 
 public sealed class HostServer : IDisposable
 {
-    private const int FramesInFlight = 3;
     private const int HandshakeTimeoutMs = 10_000;
     private const int SessionTimeoutMs = 15_000;
 
@@ -103,7 +102,7 @@ public sealed class HostServer : IDisposable
 
             if (!_isAllowed(local, remote))
             {
-                Log?.Invoke($"Conexão recusada de {remote} (fora da rede escolhida).");
+                Log?.Invoke(Loc.F("Conexão recusada de {0} (fora da rede escolhida).", remote));
                 client.Close();
                 continue;
             }
@@ -152,7 +151,7 @@ public sealed class HostServer : IDisposable
             handshaking = false;
 
             client.ReceiveTimeout = client.SendTimeout = SessionTimeoutMs;
-            Log?.Invoke($"{address} conectou.");
+            Log?.Invoke(Loc.F("{0} conectou.", address));
             SessionStarted?.Invoke(address);
             RunSession(client, stream);
         }
@@ -171,7 +170,7 @@ public sealed class HostServer : IDisposable
             }
             if (isSession)
             {
-                Log?.Invoke($"{address} desconectou.");
+                Log?.Invoke(Loc.F("{0} desconectou.", address));
                 SessionEnded?.Invoke();
             }
         }
@@ -199,7 +198,7 @@ public sealed class HostServer : IDisposable
 
         if (status != AuthStatus.Ok)
         {
-            Log?.Invoke(status == AuthStatus.Locked ? $"{address} está bloqueado." : $"Senha incorreta recebida de {address}.");
+            Log?.Invoke(Loc.F(status == AuthStatus.Locked ? "{0} está bloqueado." : "Senha incorreta recebida de {0}.", address));
             Protocol.Write(stream, Msg.AuthResult, [(byte)status]);
             return null;
         }
@@ -211,7 +210,8 @@ public sealed class HostServer : IDisposable
     {
         var writeLock = new object();
         var input = new InputInjector();
-        using var credits = new SemaphoreSlim(FramesInFlight);
+        using var credits = new SemaphoreSlim(LinkPacer.FramesInFlight);
+        var pacer = new LinkPacer();
         // Sem using: a thread do som pode terminar depois da sessão.
         var stop = new CancellationTokenSource();
 
@@ -223,7 +223,7 @@ public sealed class HostServer : IDisposable
         var options = StreamOptions.Default;
         Send(Msg.Screens, Encoding.UTF8.GetBytes(ScreenCapture.List()));
 
-        var features = HostFeatures.Extras;
+        var features = HostFeatures.Extras | HostFeatures.SendsFiles;
         if (AdminMode.Active)
             features |= HostFeatures.PrivacyAllowed | (PrivacyScreen.Installed ? HostFeatures.PrivacyInstalled : 0);
         Send(Msg.Features, [(byte)features]);
@@ -239,9 +239,14 @@ public sealed class HostServer : IDisposable
         else Send(Msg.Privacy, [(byte)PrivacyState.Off]);
 
         using var files = new FileReceiver(FilesFolder);
+        // Arquivos arrastados daqui para fora da tela de quem controla.
+        var channel = new HostFileChannel(TrySend, stop.Token);
+        var outgoing = new FileSender(channel);
+        List<SendItem>? offered = null;
+        CancellationTokenSource? sending = null;
         ClipboardSync? clipboard = null;
         var copied = Task.CompletedTask;
-        var video = new Thread(() => VideoLoop(client, Send, credits, () => Volatile.Read(ref options), stop.Token))
+        var video = new Thread(() => VideoLoop(client, Send, credits, pacer, () => Volatile.Read(ref options), stop.Token))
         { IsBackground = true, Name = "video" };
         var sound = new Thread(() => SoundLoop(Send, () => Volatile.Read(ref options).Audio, stop.Token))
         { IsBackground = true, Name = "som" };
@@ -275,7 +280,8 @@ public sealed class HostServer : IDisposable
                         input.Key(U16(p, 0), U16(p, 2), p[4] != 0, p[5] != 0);
                         break;
                     case Msg.FrameAck:
-                        if (credits.CurrentCount < FramesInFlight) credits.Release();
+                        pacer.Acked();
+                        if (credits.CurrentCount < LinkPacer.FramesInFlight) credits.Release();
                         break;
                     case Msg.Ping:
                         Send(Msg.Pong, default);
@@ -289,6 +295,44 @@ public sealed class HostServer : IDisposable
                             Privacy = wanted;
                             PrivacyChanged?.Invoke(wanted);
                         });
+                        break;
+                    case Msg.DragOut when p.Length == 4:
+                        if (System.Windows.Application.Current is not { } windows) break;
+                        input.MouseMove(U16(p, 0), U16(p, 2));
+                        windows.Dispatcher.Invoke(() => DropCatcher.Catch(paths => Task.Run(() =>
+                        {
+                            var items = FileSender.Collect(paths);
+                            if (items.Count == 0) return;
+                            offered = items;
+                            var offer = new byte[12];
+                            BinaryPrimitives.WriteInt64LittleEndian(offer, items.Sum(i => i.Size));
+                            BinaryPrimitives.WriteInt32LittleEndian(offer.AsSpan(8), items.Count);
+                            TrySend(Msg.FileOffer, [.. offer, .. Encoding.UTF8.GetBytes(items[0].Name)]);
+                        })));
+                        // O botão é solto em seguida; a janela precisa estar pronta para receber.
+                        Thread.Sleep(40);
+                        input.Nudge();
+                        Thread.Sleep(60);
+                        break;
+                    case Msg.FileAccept when p.Length == 1:
+                        var accepted = Interlocked.Exchange(ref offered, null);
+                        if (p[0] == 0) sending?.Cancel();
+                        else if (accepted is not null)
+                        {
+                            var cancel = (sending = new CancellationTokenSource()).Token;
+                            Task.Run(() =>
+                            {
+                                try { outgoing.Send(accepted, (_, _) => { }, cancel); }
+                                catch (Exception e) when (e is OperationCanceledException or IOException or UnauthorizedAccessException)
+                                {
+                                    Log?.Invoke(Loc.F("Envio de arquivo interrompido: {0}", e.Message));
+                                }
+                                TrySend(Msg.FileDone, []);
+                            });
+                        }
+                        break;
+                    case Msg.FileResult when p.Length >= 1:
+                        channel.Reply(p[0] != 0, Encoding.UTF8.GetString(p, 1, p.Length - 1));
                         break;
                     case Msg.ClipboardSync when p.Length == 1:
                         clipboard?.Dispose();
@@ -314,7 +358,7 @@ public sealed class HostServer : IDisposable
                         break;
                     case Msg.FileEnd:
                         var (saved, text) = files.End();
-                        Log?.Invoke(saved ? $"Arquivo recebido: {text}" : $"Falha ao receber arquivo. {text}");
+                        Log?.Invoke(Loc.F(saved ? "Arquivo recebido: {0}" : "Falha ao receber arquivo. {0}", text));
                         Send(Msg.FileResult, [(byte)(saved ? 1 : 0), .. Encoding.UTF8.GetBytes(text)]);
                         break;
                     default:
@@ -344,19 +388,23 @@ public sealed class HostServer : IDisposable
                 or IOException or ObjectDisposedException or InvalidOperationException)
             {
                 if (stop.IsCancellationRequested) return;
-                Log?.Invoke($"Não foi possível transmitir o áudio: {e.Message}");
+                Log?.Invoke(Loc.F("Não foi possível transmitir o áudio: {0}", e.Message));
                 stop.WaitHandle.WaitOne(3000);
             }
         }
     }
 
-    private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, Func<StreamOptions> options,
+    private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, LinkPacer pacer,
+        Func<StreamOptions> options,
         CancellationToken stop)
     {
         using var capture = new ScreenCapture();
         var clock = new Stopwatch();
         bool unavailable = false;
         string method = "";
+        // Quadros com qualidade reduzida são refeitos quando a tela para.
+        bool blurry = false;
+        var still = new Stopwatch();
         // Sem isto as esperas curtas arredondam para 15 ms e o vídeo não passa de 30 quadros.
         timeBeginPeriod(1);
         try
@@ -364,21 +412,34 @@ public sealed class HostServer : IDisposable
             while (!stop.IsCancellationRequested)
             {
                 credits.Wait(stop);
+                if (pacer.InFlight >= pacer.Window)
+                {
+                    credits.Release();
+                    stop.WaitHandle.WaitOne(3);
+                    continue;
+                }
                 clock.Restart();
 
                 var current = options();
+                byte quality = pacer.Quality(current.Quality);
+                if (blurry && still.ElapsedMilliseconds > 400 && pacer.InFlight == 0)
+                {
+                    capture.Reset();
+                    quality = current.Quality;
+                    blurry = false;
+                }
                 byte[]? frame = null;
                 try
                 {
-                    frame = capture.Capture(current);
-                    if (method != capture.Method) Log?.Invoke($"Captura de tela: {method = capture.Method}.");
+                    frame = capture.Capture(current, quality);
+                    if (method != capture.Method) Log?.Invoke(Loc.F("Captura de tela: {0}.", method = capture.Method));
                 }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException
                     or ArgumentException or AggregateException)
                 {
                     // O Windows não permite capturar a tela de bloqueio nem o aviso do UAC.
                     if (!unavailable)
-                        send(Msg.Status, Encoding.UTF8.GetBytes("Tela indisponível: computador bloqueado ou aguardando confirmação de administrador."));
+                        send(Msg.Status, Encoding.UTF8.GetBytes(Loc.T("Tela indisponível: computador bloqueado ou aguardando confirmação de administrador.")));
                     unavailable = true;
                     capture.Reset();
                     stop.WaitHandle.WaitOne(500);
@@ -390,7 +451,10 @@ public sealed class HostServer : IDisposable
                 }
                 else
                 {
+                    pacer.Sent();
                     send(Msg.Frame, frame);
+                    blurry |= quality < current.Quality;
+                    still.Restart();
                     unavailable = false;
                 }
 
@@ -401,7 +465,7 @@ public sealed class HostServer : IDisposable
         catch (OperationCanceledException) { }
         catch (Exception e)
         {
-            if (!stop.IsCancellationRequested) Log?.Invoke($"Erro ao enviar a tela: {e.Message}");
+            if (!stop.IsCancellationRequested) Log?.Invoke(Loc.F("Erro ao enviar a tela: {0}", e.Message));
             client.Close();
         }
         finally
@@ -411,6 +475,20 @@ public sealed class HostServer : IDisposable
     }
 
     private delegate void SendMessage(Msg type, ReadOnlySpan<byte> payload);
+
+    private sealed class HostFileChannel(Action<Msg, byte[]> send, CancellationToken disconnected) : IFileChannel
+    {
+        public event Action<bool, string>? FileResultReceived;
+        public CancellationToken Disconnected => disconnected;
+        public void Reply(bool ok, string text) => FileResultReceived?.Invoke(ok, text);
+        public void Send(Msg type, byte[]? payload = null) => send(type, payload ?? []);
+
+        public void SendChunk(byte[] chunk, CancellationToken cancel)
+        {
+            cancel.ThrowIfCancellationRequested();
+            send(Msg.FileChunk, chunk);
+        }
+    }
 
     [System.Runtime.InteropServices.DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint milliseconds);
     [System.Runtime.InteropServices.DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint milliseconds);

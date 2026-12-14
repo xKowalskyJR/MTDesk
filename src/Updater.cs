@@ -67,12 +67,12 @@ public sealed class Updater
             var signature = await _http.GetByteArrayAsync(release.Signature);
 
             if (!VerifySignature(download, signature))
-                throw new InvalidDataException("A assinatura da atualização é inválida. Nada foi instalado.");
+                throw new InvalidDataException(Loc.T("A assinatura da atualização é inválida. Nada foi instalado."));
 
             // A versão está dentro do arquivo assinado, o que impede reinstalar uma versão antiga.
             if (!Version.TryParse(FileVersionInfo.GetVersionInfo(download).FileVersion, out var version)
                 || Normalize(version) != release.Version || release.Version <= CurrentVersion)
-                throw new InvalidDataException("A versão do arquivo baixado difere da anunciada. Nada foi instalado.");
+                throw new InvalidDataException(Loc.T("A versão do arquivo baixado difere da anunciada. Nada foi instalado."));
 
             var old = target + ".old";
             File.Delete(old);
@@ -131,7 +131,7 @@ public sealed class Updater
         while ((read = await source.ReadAsync(buffer)) > 0)
         {
             total += read;
-            if (total > MaxDownload) throw new InvalidDataException("Arquivo de atualização grande demais.");
+            if (total > MaxDownload) throw new InvalidDataException(Loc.T("Arquivo de atualização grande demais."));
             await file.WriteAsync(buffer.AsMemory(0, read));
             progress?.Report((total, response.Content.Headers.ContentLength));
         }

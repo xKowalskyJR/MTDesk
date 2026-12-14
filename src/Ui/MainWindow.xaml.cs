@@ -30,14 +30,17 @@ public partial class MainWindow : Window
     public MainWindow(bool autostart = false)
     {
         _autostart = autostart;
+        Loc.Current.English = _settings.English;
+        Appearance.Apply(_settings.LightTheme);
         InitializeComponent();
+        InitializeAppearance();
         InitializeDevices();
         InitializeTray();
         if (autostart) WindowState = WindowState.Minimized;
 
-        VersionText.Text = $"Versão {Updater.CurrentVersion}";
-        PasswordCaption.Text = $"Senha (mínimo {Protocol.MinPasswordLength} caracteres)";
-        NetworkText.Text = "Detectando a rede...";
+        VersionText.Text = $"v{Updater.CurrentVersion}";
+        PasswordCaption.Text = Loc.F("Senha (mínimo {0} caracteres)", Protocol.MinPasswordLength);
+        NetworkText.Text = Loc.T("Detectando a rede...");
         ShowServerState(on: false);
 
         AdminCheck.IsChecked = AdminMode.Active;
@@ -53,8 +56,10 @@ public partial class MainWindow : Window
         }
         _loading = false;
 
-        DevicesTab.Checked += (_, _) => ShowPage(devices: true);
-        HostTab.Checked += (_, _) => ShowPage(devices: false);
+        DevicesTab.Checked += (_, _) => ShowPage(DevicesPage);
+        HostTab.Checked += (_, _) => ShowPage(HostPage);
+        SettingsTab.Checked += (_, _) => ShowPage(SettingsPage);
+        LogTab.Checked += (_, _) => ShowPage(LogPage);
         AllowButton.Click += async (_, _) =>
         {
             if (_server is not null) StopServer();
@@ -117,17 +122,46 @@ public partial class MainWindow : Window
         if (_autostart) Dispatcher.BeginInvoke(() => OnShown(this, EventArgs.Empty), DispatcherPriority.ApplicationIdle);
     }
 
-    private void ShowPage(bool devices)
+    private void ShowPage(UIElement page)
     {
-        DevicesPage.Visibility = devices ? Visibility.Visible : Visibility.Collapsed;
-        HostPage.Visibility = devices ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var other in new UIElement[] { DevicesPage, HostPage, SettingsPage, LogPage })
+            other.Visibility = other == page ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void InitializeAppearance()
+    {
+        (_settings.LightTheme ? LightOption : DarkOption).IsChecked = true;
+        (_settings.English ? EnglishOption : PortugueseOption).IsChecked = true;
+        DarkOption.Click += (_, _) => SetTheme(light: false);
+        LightOption.Click += (_, _) => SetTheme(light: true);
+        PortugueseOption.Click += async (_, _) => await SetLanguageAsync(english: false);
+        EnglishOption.Click += async (_, _) => await SetLanguageAsync(english: true);
+    }
+
+    private void SetTheme(bool light)
+    {
+        _settings.LightTheme = light;
+        SaveSettings();
+        Appearance.Apply(light);
+    }
+
+    private async Task SetLanguageAsync(bool english)
+    {
+        _settings.English = english;
+        SaveSettings();
+        Loc.Current.English = english;
+        PasswordCaption.Text = Loc.F("Senha (mínimo {0} caracteres)", Protocol.MinPasswordLength);
+        ShowServerState(on: _server is not null);
+        Hint.Text = Loc.T(DeviceHint);
+        foreach (var row in _rows) row.Refresh();
+        await RefreshNetworkAsync();
     }
 
     private void ShowServerState(bool on)
     {
         PasswordInput.IsEnabled = NetworkButton.IsEnabled = !on;
-        AllowButton.Content = on ? "Desativar acesso" : "Permitir acesso";
-        StatusText.Text = on ? "Aguardando conexão" : "Acesso desligado";
+        AllowButton.Content = Loc.T(on ? "Desativar acesso" : "Permitir acesso");
+        StatusText.Text = Loc.T(on ? "Aguardando conexão" : "Acesso desligado");
         StatusDot.Fill = on ? Brushes.LimeGreen : Brushes.Gray;
     }
 
@@ -171,14 +205,14 @@ public partial class MainWindow : Window
     {
         if (_settings.Network is not { } mode)
         {
-            NetworkText.Text = "Nenhuma rede escolhida";
+            NetworkText.Text = Loc.T("Nenhuma rede escolhida");
             AddressText.Text = "-";
             return;
         }
         var address = mode == NetworkMode.Custom
             ? addresses.FirstOrDefault(a => a.Address.ToString() == _settings.CustomAddress)?.Address
             : Network.FindVpnAddress(mode, addresses);
-        NetworkText.Text = address is null ? $"{Network.Name(mode)}: rede não encontrada" : $"Endereço deste computador na rede {Network.Name(mode)}";
+        NetworkText.Text = Loc.F(address is null ? "{0}: rede não encontrada" : "Endereço deste computador na rede {0}", Network.Name(mode));
         AddressText.Text = address?.ToString() ?? "-";
         CopyButton.IsEnabled = address is not null;
     }
@@ -197,7 +231,7 @@ public partial class MainWindow : Window
         }
 
         bool valid = PasswordInput.Password.Length >= Protocol.MinPasswordLength;
-        if (!valid) Warn($"Antes, defina uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
+        if (!valid) Warn(Loc.F("Antes, defina em Este computador uma senha com pelo menos {0} caracteres.", Protocol.MinPasswordLength));
         if (!valid || (_settings.Network is null && !await ChooseNetworkAsync()))
         {
             StartupCheck.IsChecked = false;
@@ -221,7 +255,7 @@ public partial class MainWindow : Window
         try { _settings.Save(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            AddLog($"Não foi possível salvar a configuração: {e.Message}");
+            AddLog(Loc.F("Não foi possível salvar a configuração: {0}", e.Message));
         }
     }
 
@@ -229,12 +263,12 @@ public partial class MainWindow : Window
     {
         bool enable = AdminCheck.IsChecked == true;
         bool confirmed = enable
-            ? Dialog.Confirm(this, "Controlar programas de administrador?",
-                "O MTDesk será instalado em Arquivos de Programas e passará a ser executado como administrador. " +
-                "Quem souber a senha terá controle de administrador deste computador.", "Ativar", "Cancelar")
-            : Dialog.Confirm(this, "Desligar o modo administrador?",
-                "O controle remoto deixará de funcionar em programas elevados, como o Gerenciador de Tarefas.",
-                "Desligar", "Cancelar");
+            ? Dialog.Confirm(this, Loc.T("Controlar programas de administrador?"),
+                Loc.T("O MTDesk será instalado em Arquivos de Programas e passará a ser executado como administrador. Quem souber a senha terá controle de administrador deste computador."),
+                Loc.T("Ativar"), Loc.T("Cancelar"))
+            : Dialog.Confirm(this, Loc.T("Desligar o modo administrador?"),
+                Loc.T("O controle remoto deixará de funcionar em programas elevados, como o Gerenciador de Tarefas."),
+                Loc.T("Desligar"), Loc.T("Cancelar"));
 
         if (confirmed && enable && AdminMode.RequestInstall())
         {
@@ -246,7 +280,7 @@ public partial class MainWindow : Window
             _settings.PrivacyScreen = false;
             SaveSettings();
             var source = AdminMode.Uninstall();
-            Dialog.Info(this, "Modo administrador desligado", $"Abra o MTDesk novamente em:\n{source}");
+            Dialog.Info(this, Loc.T("Modo administrador desligado"), Loc.F("Abra o MTDesk novamente em:\n{0}", source));
             Exit();
             return;
         }
@@ -259,14 +293,13 @@ public partial class MainWindow : Window
         if (enable && !AdminMode.Active)
         {
             PrivacyCheck.IsChecked = false;
-            Dialog.Info(this, "Ative o modo administrador",
-                "Para usar a tela preta, marque antes \"Controlar programas de administrador\".");
+            Dialog.Info(this, Loc.T("Ative o modo administrador"),
+                Loc.T("Para usar a tela preta, ligue antes \"Controlar programas de administrador\"."));
             return;
         }
-        if (enable && !Dialog.Confirm(this, "Ativar a tela preta?",
-                "Enquanto houver alguém conectado, a tela deste computador fica preta. Para isso é instalado aqui " +
-                "um certificado, criado neste computador e removido quando a opção é desativada.",
-                "Ativar", "Cancelar"))
+        if (enable && !Dialog.Confirm(this, Loc.T("Ativar a tela preta?"),
+                Loc.T("Enquanto houver alguém conectado, a tela deste computador fica preta. Para isso é instalado aqui um certificado, criado neste computador e removido quando a opção é desativada."),
+                Loc.T("Ativar"), Loc.T("Cancelar")))
         {
             PrivacyCheck.IsChecked = false;
             return;
@@ -278,7 +311,7 @@ public partial class MainWindow : Window
             try { PrivacyScreen.Remove(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
             {
-                Warn($"Não foi possível remover a tela preta: {e.Message}");
+                Warn(Loc.F("Não foi possível remover a tela preta: {0}", e.Message));
             }
         }
 
@@ -300,7 +333,7 @@ public partial class MainWindow : Window
             or CryptographicException or System.ComponentModel.Win32Exception)
         {
             Log.Write($"tela preta: {e}");
-            Warn($"Não foi possível ativar a tela preta: {e.Message}");
+            Warn(Loc.F("Não foi possível ativar a tela preta: {0}", e.Message));
             return false;
         }
         finally
@@ -323,7 +356,7 @@ public partial class MainWindow : Window
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException
             or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            AddLog($"Não foi possível alterar a inicialização do Windows: {e.Message}");
+            AddLog(Loc.F("Não foi possível alterar a inicialização do Windows: {0}", e.Message));
         }
     }
 
@@ -338,7 +371,7 @@ public partial class MainWindow : Window
         if (_server is not null || _starting || _settings.Network is not { } mode) return;
         if (PasswordInput.Password.Length < Protocol.MinPasswordLength)
         {
-            Fail($"Defina uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
+            Fail(Loc.F("Defina uma senha com pelo menos {0} caracteres.", Protocol.MinPasswordLength));
             return;
         }
 
@@ -372,7 +405,7 @@ public partial class MainWindow : Window
         }
         catch (SocketException e)
         {
-            Fail($"Não foi possível permitir o acesso: {e.Message}");
+            Fail(Loc.F("Não foi possível permitir o acesso: {0}", e.Message));
             return;
         }
         finally
@@ -403,7 +436,7 @@ public partial class MainWindow : Window
         if (_updating) return;
         if (!_updater.IsConfigured)
         {
-            if (manual) Dialog.Info(this, "Sem atualização automática", "Esta compilação não tem um repositório configurado.");
+            if (manual) Dialog.Info(this, Loc.T("Sem atualização automática"), Loc.T("Esta compilação não tem um repositório configurado."));
             return;
         }
 
@@ -417,7 +450,7 @@ public partial class MainWindow : Window
             ShowChecking(false);
             if (release is null)
             {
-                if (manual) Dialog.Info(this, "Nenhuma atualização disponível", $"Você está usando a versão mais recente ({Updater.CurrentVersion}).");
+                if (manual) Dialog.Info(this, Loc.T("Nenhuma atualização disponível"), Loc.F("Você está usando a versão mais recente ({0}).", Updater.CurrentVersion));
                 return;
             }
 
@@ -438,8 +471,8 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (Updater.IsExpected(e))
         {
-            if (manual) Dialog.Warn(this, "Não foi possível verificar atualizações", e.Message);
-            else AddLog($"Não foi possível verificar atualizações: {e.Message}");
+            if (manual) Dialog.Warn(this, Loc.T("Não foi possível verificar atualizações"), e.Message);
+            else AddLog(Loc.F("Não foi possível verificar atualizações: {0}", e.Message));
         }
         finally
         {
@@ -467,7 +500,7 @@ public partial class MainWindow : Window
         while (LogList.Items.Count > 100) LogList.Items.RemoveAt(LogList.Items.Count - 1);
     }
 
-    private void Warn(string message) => Dialog.Warn(this, "Atenção", message);
+    private void Warn(string message) => Dialog.Warn(this, Loc.T("Atenção"), message);
 
     [DllImport("kernel32.dll")]
     private static extern uint SetThreadExecutionState(uint flags);

@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace MTDesk.Host;
+namespace MTDesk;
 
-// Grava na área de trabalho os arquivos enviados por quem está controlando.
+// Grava na área de trabalho os arquivos recebidos do outro computador.
 // Nada é sobrescrito e nenhum nome recebido consegue sair dessa pasta.
 public sealed class FileReceiver : IDisposable
 {
@@ -38,7 +38,7 @@ public sealed class FileReceiver : IDisposable
         _name = "";
         if (payload.Length < 9)
         {
-            _error = "Pedido inválido.";
+            _error = Loc.T("Pedido inválido.");
             return;
         }
         _expected = BinaryPrimitives.ReadInt64LittleEndian(payload);
@@ -47,7 +47,7 @@ public sealed class FileReceiver : IDisposable
         _name = parts[^1];
         if (_expected < 0 || parts.Length > 32 || !parts.All(IsValid))
         {
-            _error = "Nome de arquivo inválido.";
+            _error = Loc.T("Nome de arquivo inválido.");
             return;
         }
 
@@ -68,7 +68,7 @@ public sealed class FileReceiver : IDisposable
             if (Path.GetFullPath(_final).Length > 32000 || !Path.GetFullPath(_final).StartsWith(
                     Path.GetFullPath(_destination).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))
             {
-                _error = "Nome de arquivo inválido.";
+                _error = Loc.T("Nome de arquivo inválido.");
                 return;
             }
             _file = new FileStream(Unused(_final + Partial), FileMode.CreateNew, FileAccess.Write, FileShare.None);
@@ -76,7 +76,7 @@ public sealed class FileReceiver : IDisposable
             if (!IsInside(_file.SafeFileHandle, _destination))
             {
                 Cancel();
-                _error = "A pasta de destino aponta para fora da área de trabalho.";
+                _error = Loc.T("A pasta de destino aponta para fora da área de trabalho.");
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -91,7 +91,7 @@ public sealed class FileReceiver : IDisposable
         if (_file is null) return;
         try
         {
-            if (_file.Length + chunk.Length > _expected) throw new IOException("O arquivo chegou maior do que o anunciado.");
+            if (_file.Length + chunk.Length > _expected) throw new IOException(Loc.T("O arquivo chegou maior do que o anunciado."));
             _file.Write(chunk);
         }
         catch (IOException e)
@@ -104,10 +104,10 @@ public sealed class FileReceiver : IDisposable
     // Devolve o nome com que o arquivo ficou salvo, ou o motivo da falha.
     public (bool Ok, string Text) End()
     {
-        if (_file is null) return (false, $"{_name}: {_error ?? "nenhum arquivo em andamento."}");
+        if (_file is null) return (false, $"{_name}: {_error ?? Loc.T("nenhum arquivo em andamento.")}");
         try
         {
-            if (_file.Length != _expected) throw new IOException("O arquivo chegou incompleto.");
+            if (_file.Length != _expected) throw new IOException(Loc.T("O arquivo chegou incompleto."));
             var partial = _file.Name;
             _file.Dispose();
             _file = null;

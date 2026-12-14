@@ -46,7 +46,7 @@ public partial class MainWindow
             e.Cancel = true;
             Hide();
             if (!_explained)
-                _tray.ShowBalloonTip(3000, "MTDesk continua aberto", "Clique no ícone da bandeja para voltar.", Forms.ToolTipIcon.None);
+                _tray.ShowBalloonTip(3000, Loc.T("MTDesk continua aberto"), Loc.T("Clique no ícone da bandeja para voltar."), Forms.ToolTipIcon.None);
             _explained = true;
         }
         base.OnClosing(e);
@@ -66,7 +66,7 @@ public partial class MainWindow
             return;
         }
         if (_tray is null) CreateTrayIcon();
-        _tray!.Text = _visitor is null ? "MTDesk" : $"MTDesk: acesso remoto ativo ({_visitor})";
+        _tray!.Text = _visitor is null ? "MTDesk" : Loc.F("MTDesk: acesso remoto ativo ({0})", _visitor);
         _tray.Icon = TrayImage(_visitor is not null);
     }
 
@@ -120,9 +120,9 @@ public partial class MainWindow
             return item;
         }
         if (_visitor is not null)
-            menu.Items.Add(Item("\uE711", "Desconectar acesso remoto", () => _server?.DisconnectSession()));
-        menu.Items.Add(Item("", "Abrir o MTDesk", BringUp));
-        menu.Items.Add(Item("", "Sair", Exit));
+            menu.Items.Add(Item("\uE711", Loc.T("Desconectar acesso remoto"), () => _server?.DisconnectSession()));
+        menu.Items.Add(Item("", Loc.T("Abrir o MTDesk"), BringUp));
+        menu.Items.Add(Item("", Loc.T("Sair"), Exit));
         menu.IsOpen = true;
         // Sem o foco, o menu não se fecha ao clicar fora dele.
         if (PresentationSource.FromVisual(menu) is HwndSource source) SetForegroundWindow(source.Handle);

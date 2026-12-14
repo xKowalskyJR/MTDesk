@@ -1,17 +1,26 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace MTDesk.Client;
+namespace MTDesk;
+
+// O lado da conexão por onde os arquivos saem.
+public interface IFileChannel
+{
+    event Action<bool, string>? FileResultReceived;
+    CancellationToken Disconnected { get; }
+    void Send(Msg type, byte[]? payload = null);
+    void SendChunk(byte[] chunk, CancellationToken cancel);
+}
 
 public sealed record SendItem(string Source, string Name, long Size);
 
-// Envia arquivos e pastas para a área de trabalho do computador remoto, um de cada vez.
+// Envia arquivos e pastas para a área de trabalho do outro computador, um de cada vez.
 public sealed class FileSender
 {
-    private readonly RemoteConnection _connection;
+    private readonly IFileChannel _connection;
     private volatile TaskCompletionSource<(bool Ok, string Text)>? _reply;
 
-    public FileSender(RemoteConnection connection)
+    public FileSender(IFileChannel connection)
     {
         _connection = connection;
         connection.FileResultReceived += (ok, text) => _reply?.TrySetResult((ok, text));
@@ -83,7 +92,7 @@ public sealed class FileSender
 
                 _connection.Send(Msg.FileEnd);
                 if (!_reply.Task.Wait(TimeSpan.FromMinutes(1), linked.Token))
-                    errors.Add($"{item.Name}: o computador remoto não confirmou o recebimento.");
+                    errors.Add(Loc.F("{0}: o computador remoto não confirmou o recebimento.", item.Name));
                 else if (!_reply.Task.Result.Ok)
                     errors.Add(_reply.Task.Result.Text);
             }

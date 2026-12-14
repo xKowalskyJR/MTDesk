@@ -26,6 +26,13 @@ public sealed class InputInjector
             (int)Math.Round(left * 65535 / (all.Width - 1)), (int)Math.Round(top * 65535 / (all.Height - 1)), 0);
     }
 
+    // Mexe um ponto e volta, para quem está arrastando perceber a janela nova sob o cursor.
+    public void Nudge()
+    {
+        SendMouse(MOVE, 1, 0, 0);
+        SendMouse(MOVE, -1, 0, 0);
+    }
+
     public void MouseButton(MouseButtons button, bool down)
     {
         (uint downFlag, uint upFlag, int data) = button switch

@@ -11,7 +11,7 @@
             </Border>
             <StackPanel VerticalAlignment="Center">
                 <TextBlock x:Name="Heading" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <TextBlock x:Name="Message" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock x:Name="Message" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
             </StackPanel>
         </DockPanel>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">

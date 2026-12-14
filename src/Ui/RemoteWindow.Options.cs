@@ -33,9 +33,9 @@ public partial class RemoteWindow
         _options = _saved.Apply(StreamOptions.Default);
 
         Choices(QualityList, "quality", _options.Quality, v => _options with { Quality = v },
-            (35, "Baixa"), (65, "Média"), (85, "Alta"));
+            (35, Loc.T("Baixa")), (65, Loc.T("Média")), (85, Loc.T("Alta")));
         Choices(ScaleList, "scale", _options.Scale, v => _options with { Scale = v },
-            (50, "50%"), (75, "75%"), (100, "Original"));
+            (50, "50%"), (75, "75%"), (100, Loc.T("Original")));
         Choices(FpsList, "fps", _options.Fps, v => _options with { Fps = v },
             (15, "15"), (30, "30"), (60, "60"));
         FitChoices();
@@ -86,7 +86,7 @@ public partial class RemoteWindow
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
             row.Children.Add(new TextBlock { Style = (Style)FindResource("Glyph"), Text = "", Margin = new Thickness(0, 0, 10, 0) });
-            row.Children.Add(new TextBlock { Text = $"Tela {index + 1} ({screen.TrimEnd('*')}){(index == primary ? ", principal" : "")}" });
+            row.Children.Add(new TextBlock { Text = Loc.F(index == primary ? "Tela {0} ({1}), principal" : "Tela {0} ({1})", index + 1, screen.TrimEnd('*')) });
             var button = new RadioButton
             {
                 Content = row,
@@ -123,7 +123,7 @@ public partial class RemoteWindow
 
     private void FitChoices()
     {
-        foreach (var (value, text) in new[] { (FitWindow, "Ajustar"), (FitFill, "Esticar"), (FitOriginal, "1:1") })
+        foreach (var (value, text) in new[] { (FitWindow, Loc.T("Ajustar")), (FitFill, Loc.T("Esticar")), (FitOriginal, "1:1") })
         {
             var button = Pill("fit", text, value == _saved.Fit);
             button.Click += (_, _) =>
@@ -181,14 +181,19 @@ public partial class RemoteWindow
     {
         _features = features;
         bool extras = features.HasFlag(HostFeatures.Extras);
-        const string update = "Atualize o MTDesk no computador remoto para usar este recurso.";
+        var update = Loc.T("Atualize o MTDesk no computador remoto para usar este recurso.");
         FilesButton.IsEnabled = ClipboardCheck.IsEnabled = extras;
-        FilesButton.ToolTip = extras ? "Envia para a área de trabalho do outro computador. Também dá para arrastar." : update;
+        FilesButton.ToolTip = extras ? Loc.T("Envia para a área de trabalho do outro computador. Também dá para arrastar.") : update;
         PrivacyButton.IsEnabled = features.HasFlag(HostFeatures.PrivacyAllowed);
         PrivacyButton.ToolTip = !extras ? update
-            : PrivacyButton.IsEnabled ? "Liga ou desliga a tela preta no computador remoto."
-            : "Para usar a tela preta, ative o modo administrador no computador remoto.";
+            : Loc.T(PrivacyButton.IsEnabled ? "Liga ou desliga a tela preta no computador remoto."
+                : "Para usar a tela preta, ative o modo administrador no computador remoto.");
         ShareClipboard();
+        if (SendWhenReady && extras)
+        {
+            SendWhenReady = false;
+            Dispatcher.BeginInvoke(PickFiles);
+        }
     }
 
     private void ShareClipboard()
@@ -212,9 +217,9 @@ public partial class RemoteWindow
         bool enable = _privacy != PrivacyState.Active;
         if (enable && !_features.HasFlag(HostFeatures.PrivacyInstalled))
         {
-            if (!Dialog.Confirm(this, "Ativar a tela preta?",
-                    "A tela do computador remoto fica preta enquanto houver alguém conectado. Para isso é instalado nele " +
-                    "um certificado, criado lá mesmo e removido quando a opção é desativada.", "Ativar", "Cancelar"))
+            if (!Dialog.Confirm(this, Loc.T("Ativar a tela preta?"),
+                    Loc.T("A tela do computador remoto fica preta enquanto houver alguém conectado. Para isso é instalado nele um certificado, criado lá mesmo e removido quando a opção é desativada."),
+                    Loc.T("Ativar"), Loc.T("Cancelar")))
                 return;
         }
         PrivacyButton.IsEnabled = false; // até o outro PC responder
@@ -235,13 +240,13 @@ public partial class RemoteWindow
         PrivacyButton.IsEnabled = _features.HasFlag(HostFeatures.PrivacyAllowed);
         ShowBanner(state switch
         {
-            PrivacyState.Active => "Tela preta ativa no computador remoto",
-            PrivacyState.Failed => "A tela preta falhou: a tela remota está visível",
-            _ => _bannerShown ? "Tela preta desligada" : null,
+            PrivacyState.Active => Loc.T("Tela preta ativa no computador remoto"),
+            PrivacyState.Failed => Loc.T("A tela preta falhou: a tela remota está visível"),
+            _ => _bannerShown ? Loc.T("Tela preta desligada") : null,
         });
         if (state == PrivacyState.Failed)
-            Dialog.Warn(this, "Tela preta inativa",
-                "A tela do computador remoto está visível para quem estiver diante dele.");
+            Dialog.Warn(this, Loc.T("Tela preta inativa"),
+                Loc.T("A tela do computador remoto está visível para quem estiver diante dele."));
     }
 
     private void SaveOptions()
