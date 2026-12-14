@@ -36,15 +36,13 @@ public partial class MainWindow : Window
 
         VersionText.Text = $"Versão {Updater.CurrentVersion}";
         PasswordCaption.Text = $"Senha (mínimo {Protocol.MinPasswordLength} caracteres)";
-        PortInput.Text = Protocol.DefaultPort.ToString();
         NetworkText.Text = "Rede: procurando...";
-        ShowServerState(null);
+        ShowServerState(on: false);
 
         _loading = true;
         StartupCheck.IsChecked = _settings.StartWithWindows;
         if (_settings.StartWithWindows)
         {
-            PortInput.Text = Math.Clamp(_settings.Port, 1, 65535).ToString();
             PasswordInput.Password = Storage.Unprotect(_settings.ProtectedPassword);
         }
         _loading = false;
@@ -59,7 +57,6 @@ public partial class MainWindow : Window
         NetworkButton.Click += async (_, _) => await ChooseNetworkAsync();
         StartupCheck.Click += async (_, _) => await OnStartupChangedAsync();
         UpdateButton.Click += async (_, _) => await CheckForUpdatesAsync(manual: true);
-        PortInput.PreviewTextInput += (_, e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
 
         _networkTimer.Tick += async (_, _) => await RefreshNetworkAsync();
         ContentRendered += OnShown;
@@ -113,12 +110,11 @@ public partial class MainWindow : Window
         HostPage.Visibility = devices ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    private void ShowServerState(int? port)
+    private void ShowServerState(bool on)
     {
-        bool on = port is not null;
-        PasswordInput.IsEnabled = PortInput.IsEnabled = NetworkButton.IsEnabled = !on;
+        PasswordInput.IsEnabled = NetworkButton.IsEnabled = !on;
         AllowButton.Content = on ? "Parar" : "Permitir acesso";
-        StatusText.Text = on ? $"Aguardando conexão na porta {port}." : "Acesso desligado.";
+        StatusText.Text = on ? "Aguardando conexão." : "Acesso desligado.";
         StatusDot.Fill = on ? Brushes.LimeGreen : Brushes.Gray;
     }
 
@@ -184,8 +180,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        bool valid = PasswordInput.Password.Length >= Protocol.MinPasswordLength && TryGetPort(out _);
-        if (!valid) Warn($"Primeiro escolha uma senha com pelo menos {Protocol.MinPasswordLength} caracteres e uma porta válida.");
+        bool valid = PasswordInput.Password.Length >= Protocol.MinPasswordLength;
+        if (!valid) Warn($"Primeiro escolha uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
         if (!valid || (_settings.Network is null && !await ChooseNetworkAsync()))
         {
             StartupCheck.IsChecked = false;
@@ -197,13 +193,9 @@ public partial class MainWindow : Window
         if (_server is null) await StartServerAsync(quiet: false);
     }
 
-    private bool TryGetPort(out int port) => int.TryParse(PortInput.Text, out port) && port is > 0 and <= 65535;
-
     private void RememberHost()
     {
-        if (!TryGetPort(out int port)) return;
         _settings.StartWithWindows = true;
-        _settings.Port = port;
         _settings.ProtectedPassword = Storage.Protect(PasswordInput.Password);
         SaveSettings();
     }
@@ -240,11 +232,6 @@ public partial class MainWindow : Window
             Fail($"Escolha uma senha com pelo menos {Protocol.MinPasswordLength} caracteres.");
             return;
         }
-        if (!TryGetPort(out int port))
-        {
-            Fail("Informe uma porta entre 1 e 65535.");
-            return;
-        }
 
         string password = PasswordInput.Password;
         IPAddress.TryParse(_settings.CustomAddress, out var custom);
@@ -253,7 +240,7 @@ public partial class MainWindow : Window
         Log.Step("permitindo acesso");
         try
         {
-            var server = await Task.Run(() => new HostServer(port, password,
+            var server = await Task.Run(() => new HostServer(Protocol.DefaultPort, password,
                 (local, remote) => Network.IsAllowed(mode, custom, local, remote)));
             server.Log += text => Dispatcher.BeginInvoke(() => AddLog(text));
             server.SessionStarted += address => Dispatcher.BeginInvoke(() =>
@@ -271,7 +258,7 @@ public partial class MainWindow : Window
         }
         catch (SocketException e)
         {
-            Fail($"Não foi possível abrir a porta {port}: {e.Message}");
+            Fail($"Não foi possível permitir o acesso: {e.Message}");
             return;
         }
         finally
@@ -284,7 +271,7 @@ public partial class MainWindow : Window
 
         // Impede o PC de dormir ou apagar a tela enquanto aceita conexões.
         SetThreadExecutionState(0x80000000 | 0x00000001 | 0x00000002);
-        ShowServerState(port);
+        ShowServerState(on: true);
     }
 
     private void StopServer()
@@ -293,7 +280,7 @@ public partial class MainWindow : Window
         _server = null;
         CloseNotice();
         SetThreadExecutionState(0x80000000);
-        ShowServerState(null);
+        ShowServerState(on: false);
     }
 
     private void CloseNotice()

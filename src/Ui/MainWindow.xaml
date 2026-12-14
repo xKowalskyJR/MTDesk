@@ -66,21 +66,8 @@
 
             <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,12,0,0">
                 <StackPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="90" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel>
-                            <TextBlock x:Name="PasswordCaption" Style="{StaticResource Caption}" />
-                            <PasswordBox x:Name="PasswordInput" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Style="{StaticResource Caption}" Text="Porta" />
-                            <TextBox x:Name="PortInput" MaxLength="5" />
-                        </StackPanel>
-                    </Grid>
+                    <TextBlock x:Name="PasswordCaption" Style="{StaticResource Caption}" />
+                    <PasswordBox x:Name="PasswordInput" />
                     <CheckBox x:Name="StartupCheck" Content="Iniciar com o Windows já permitindo acesso" Margin="0,14" />
                     <Button x:Name="AllowButton" Content="Permitir acesso" Style="{StaticResource Primary}" Padding="16,11" />
                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">

@@ -8,8 +8,6 @@
         <TextBox x:Name="NameInput" />
         <TextBlock Style="{StaticResource Caption}" Text="IP do PC" Margin="0,12,0,5" />
         <TextBox x:Name="AddressInput" />
-        <TextBlock Style="{StaticResource Caption}" Text="Porta" Margin="0,12,0,5" />
-        <TextBox x:Name="PortInput" MaxLength="5" />
         <TextBlock Style="{StaticResource Caption}" Text="Senha" Margin="0,12,0,5" />
         <PasswordBox x:Name="PasswordInput" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">

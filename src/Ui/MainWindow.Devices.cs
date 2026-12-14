@@ -97,10 +97,10 @@ public partial class MainWindow
     {
         if (row.Checking) return;
         row.Checking = true;
-        var (address, port) = (row.Device.Address, row.Device.Port);
-        var status = await Task.Run(() => DeviceProbe.CheckAsync(address, port));
+        var address = row.Device.Address;
+        var status = await Task.Run(() => DeviceProbe.CheckAsync(address, Protocol.DefaultPort));
         row.Checking = false;
-        if (row.Device.Address == address && row.Device.Port == port) row.Status = status;
+        if (row.Device.Address == address) row.Status = status;
     }
 
     private void AddDevice()
@@ -163,7 +163,7 @@ public partial class MainWindow
         Hint.Text = $"Conectando em {row.Name}...";
         try
         {
-            var connection = await RemoteConnection.ConnectAsync(row.Device.Address, row.Device.Port, password);
+            var connection = await RemoteConnection.ConnectAsync(row.Device.Address, Protocol.DefaultPort, password);
             new RemoteWindow(connection, row.Name).Show();
         }
         catch (Exception e) when (e is IOException or SocketException or InvalidDataException or ArgumentException)
