@@ -20,6 +20,12 @@ public sealed class ScreenCapture : IDisposable
     private byte[] _previous = [];
     private Size _size;
     private StreamOptions? _sent;
+    private DesktopDuplication? _duplication;
+    private long _retryDuplication;
+    private (int Flags, IntPtr Shape, int X, int Y) _cursor;
+
+    // Qual forma de captura está em uso, para o log.
+    public string Method => _duplication is null ? "GDI" : "DXGI";
 
     // Monitores deste PC, um por linha, com * no principal.
     public static string List() => string.Join('\n',
@@ -37,10 +43,20 @@ public sealed class ScreenCapture : IDisposable
     public byte[]? Capture(StreamOptions options)
     {
         var bounds = BoundsOf(options.Screen);
+        // O que, ao mudar, obriga a mandar a tela inteira.
+        var wanted = options with { Fps = 0, Audio = false };
+
+        var duplication = Duplicate(bounds, 1000 / options.Fps, out bool screenChanged);
+        var cursor = options.RemoteCursor ? CursorState() : default;
+        // Nada se mexeu: nem precisa comparar.
+        if (duplication is not null && !screenChanged && cursor == _cursor && _sent == wanted) return null;
+        _cursor = cursor;
+
         var bitmap = Sized(ref _bitmap, bounds.Size);
+        if (duplication is not null) Copy(duplication.Image, bitmap);
         using (var g = Graphics.FromImage(bitmap))
         {
-            g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+            if (duplication is null) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
             if (options.RemoteCursor) DrawCursor(g, bounds.Location);
         }
 
@@ -61,8 +77,6 @@ public sealed class ScreenCapture : IDisposable
             if (_current.Length != length) _current = new byte[length];
             Marshal.Copy(data.Scan0, _current, 0, length);
 
-            // Mudou o que se pede (ou o tamanho): manda tudo de novo.
-            var wanted = options with { Fps = 0, Audio = false };
             bool full = _sent != wanted || _size != bitmap.Size || _previous.Length != length;
             var areas = Changed(bitmap.Size, data.Stride, full);
             (_current, _previous) = (_previous, _current);
@@ -74,6 +88,46 @@ public sealed class ScreenCapture : IDisposable
         {
             bitmap.UnlockBits(data);
         }
+    }
+
+    // Usa a DXGI quando dá; se ela falhar, fica no GDI e tenta de novo daqui a pouco.
+    private DesktopDuplication? Duplicate(Rectangle bounds, int timeout, out bool changed)
+    {
+        changed = false;
+        if (_duplication is not null && _duplication.Bounds != bounds) DropDuplication();
+        if (_duplication is null && Environment.TickCount64 < _retryDuplication) return null;
+        try
+        {
+            _duplication ??= DesktopDuplication.Create(bounds);
+            changed = _duplication.Update(timeout);
+            return _duplication;
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or InvalidCastException
+            or UnauthorizedAccessException or ArgumentException or NotImplementedException or OutOfMemoryException)
+        {
+            DropDuplication();
+            _retryDuplication = Environment.TickCount64 + 2000;
+            return null;
+        }
+    }
+
+    private void DropDuplication()
+    {
+        _duplication?.Dispose();
+        _duplication = null;
+    }
+
+    private static void Copy(byte[] image, Bitmap bitmap)
+    {
+        var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.WriteOnly, PixelFormat.Format32bppRgb);
+        Marshal.Copy(image, 0, data.Scan0, image.Length);
+        bitmap.UnlockBits(data);
+    }
+
+    private static (int, IntPtr, int, int) CursorState()
+    {
+        var info = new CURSORINFO { cbSize = Marshal.SizeOf<CURSORINFO>() };
+        return GetCursorInfo(ref info) ? (info.flags, info.hCursor, info.x, info.y) : default;
     }
 
     // O próximo quadro vai inteiro.
@@ -185,6 +239,7 @@ public sealed class ScreenCapture : IDisposable
     {
         _bitmap?.Dispose();
         _scaled?.Dispose();
+        DropDuplication();
     }
 
     [StructLayout(LayoutKind.Sequential)]

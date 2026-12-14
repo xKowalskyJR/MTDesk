@@ -291,6 +291,9 @@ public sealed class HostServer : IDisposable
         using var capture = new ScreenCapture();
         var clock = new Stopwatch();
         bool unavailable = false;
+        string method = "";
+        // Sem isto as esperas curtas arredondam para 15 ms e o vídeo não passa de 30 quadros.
+        timeBeginPeriod(1);
         try
         {
             while (!stop.IsCancellationRequested)
@@ -300,7 +303,11 @@ public sealed class HostServer : IDisposable
 
                 var current = options();
                 byte[]? frame = null;
-                try { frame = capture.Capture(current); }
+                try
+                {
+                    frame = capture.Capture(current);
+                    if (method != capture.Method) Log?.Invoke($"Captura de tela: {method = capture.Method}.");
+                }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException
                     or ArgumentException or AggregateException)
                 {
@@ -332,9 +339,16 @@ public sealed class HostServer : IDisposable
             if (!stop.IsCancellationRequested) Log?.Invoke($"Erro ao enviar a tela: {e.Message}");
             client.Close();
         }
+        finally
+        {
+            timeEndPeriod(1);
+        }
     }
 
     private delegate void SendMessage(Msg type, ReadOnlySpan<byte> payload);
+
+    [System.Runtime.InteropServices.DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint milliseconds);
+    [System.Runtime.InteropServices.DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint milliseconds);
 
     private static ushort U16(byte[] data, int offset) => BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(offset));
 }
