@@ -39,7 +39,7 @@ public static class Protocol
     public const int NonceSize = 32;
     public const int MacSize = 32;
 
-    public static readonly byte[] Magic = "MTD2"u8.ToArray();
+    public static readonly byte[] Magic = "MTD3"u8.ToArray();
 
     public static void Write(Stream stream, Msg type, ReadOnlySpan<byte> payload = default)
     {

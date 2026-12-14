@@ -1,7 +1,5 @@
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Media;
 using MTDesk.Host;
 using MTDesk.Ui;
 
@@ -24,9 +22,6 @@ public partial class App : Application
             Shutdown();
             return;
         }
-
-        // Desenhar pela CPU mantém o driver de vídeo, e as DLLs que vêm junto com ele, fora do programa.
-        RenderOptions.ProcessRenderMode = RenderMode.SoftwareOnly;
 
         Updater.RemoveOldVersion();
         Log.Step("abrindo");

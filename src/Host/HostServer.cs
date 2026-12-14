@@ -13,7 +13,7 @@ namespace MTDesk.Host;
 
 public sealed class HostServer : IDisposable
 {
-    private const int FramesInFlight = 2;
+    private const int FramesInFlight = 3;
     private const int HandshakeTimeoutMs = 10_000;
     private const int SessionTimeoutMs = 15_000;
 
@@ -290,7 +290,6 @@ public sealed class HostServer : IDisposable
     {
         using var capture = new ScreenCapture();
         var clock = new Stopwatch();
-        byte[]? lastHash = null;
         bool unavailable = false;
         try
         {
@@ -302,24 +301,24 @@ public sealed class HostServer : IDisposable
                 var current = options();
                 byte[]? frame = null;
                 try { frame = capture.Capture(current); }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException or ArgumentException)
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException
+                    or ArgumentException or AggregateException)
                 {
                     // O Windows não permite capturar a tela de bloqueio nem o aviso do UAC.
                     if (!unavailable)
                         send(Msg.Status, Encoding.UTF8.GetBytes("Tela indisponível (bloqueada ou aviso de administrador)."));
                     unavailable = true;
+                    capture.Reset();
                     stop.WaitHandle.WaitOne(500);
                 }
 
-                var hash = frame is null ? null : SHA256.HashData(frame);
-                if (frame is null || (!unavailable && lastHash is not null && hash!.AsSpan().SequenceEqual(lastHash)))
+                if (frame is null)
                 {
                     credits.Release();
                 }
                 else
                 {
                     send(Msg.Frame, frame);
-                    lastHash = hash;
                     unavailable = false;
                 }
 

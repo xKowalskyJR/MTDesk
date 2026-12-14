@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using MTDesk.Client;
@@ -20,6 +21,7 @@ public partial class RemoteWindow : Window
     private readonly HashSet<MouseButtons> _buttons = new();
     private (ushort X, ushort Y) _last;
     private IntPtr _handle;
+    private WriteableBitmap? _canvas;
 
     public RemoteWindow(RemoteConnection connection, string name)
     {
@@ -62,33 +64,60 @@ public partial class RemoteWindow : Window
         };
     }
 
-    // Decodifica fora da thread da janela. A prioridade baixa deixa mouse e teclado passarem na frente.
+    // Descomprime fora da thread da janela e só copia os pedaços prontos para a imagem na tela.
     private void OnFrame(byte[] data)
     {
-        BitmapImage? image = null;
-        try
-        {
-            using var stream = new MemoryStream(data, 8, data.Length - 8);
-            image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad;
-            image.StreamSource = stream;
-            image.EndInit();
-            image.Freeze();
-        }
-        catch (Exception e) when (e is NotSupportedException or ArgumentException or FileFormatException)
+        Size size;
+        (Int32Rect Area, byte[] Pixels)[] pieces;
+        try { (size, pieces) = Decode(data); }
+        catch (Exception e) when (e is AggregateException or IOException or NotSupportedException or ArgumentException)
         {
             _connection.Send(Msg.FrameAck);
             return;
         }
 
-        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
             Title = _title;
-            Screen.Source = image;
-            Waiting.Visibility = Visibility.Collapsed;
+            if (_canvas is null || _canvas.PixelWidth != size.Width || _canvas.PixelHeight != size.Height)
+            {
+                _canvas = new WriteableBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Bgr32, null);
+                Screen.Source = _canvas;
+                Waiting.Visibility = Visibility.Collapsed;
+            }
+            foreach (var (area, pixels) in pieces)
+                if (area.X + area.Width <= _canvas.PixelWidth && area.Y + area.Height <= _canvas.PixelHeight)
+                    _canvas.WritePixels(area, pixels, area.Width * 4, 0);
             _connection.Send(Msg.FrameAck);
         });
+    }
+
+    private static (Size, (Int32Rect, byte[])[]) Decode(byte[] data)
+    {
+        using var reader = new BinaryReader(new MemoryStream(data));
+        var size = new Size(reader.ReadUInt16(), reader.ReadUInt16());
+        var parts = new (Int32Rect Area, int Offset, int Length)[reader.ReadUInt16()];
+        for (int i = 0; i < parts.Length; i++)
+        {
+            var area = new Int32Rect(reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadUInt16());
+            int length = reader.ReadInt32();
+            parts[i] = (area, (int)reader.BaseStream.Position, length);
+            reader.BaseStream.Seek(length, SeekOrigin.Current);
+        }
+
+        var pieces = new (Int32Rect, byte[])[parts.Length];
+        Parallel.For(0, parts.Length, i =>
+        {
+            var (area, offset, length) = parts[i];
+            using var stream = new MemoryStream(data, offset, length);
+            var frame = BitmapDecoder.Create(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
+            if (frame.PixelWidth != area.Width || frame.PixelHeight != area.Height)
+                throw new NotSupportedException("Pedaço com tamanho errado.");
+            var pixels = new byte[area.Width * area.Height * 4];
+            new FormatConvertedBitmap(frame, PixelFormats.Bgr32, null, 0).CopyPixels(pixels, area.Width * 4, 0);
+            pieces[i] = (area, pixels);
+        });
+        return (size, pieces);
     }
 
     // Lê as teclas direto das mensagens do Windows para ter o scan code e capturar Tab, Alt e F10.

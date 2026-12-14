@@ -34,10 +34,9 @@ public partial class RemoteWindow
 
         _connection.ScreensReceived += list => Dispatcher.BeginInvoke(() => ShowScreens(list));
         _connection.SoundReceived += OnSound;
-        Tools.ToolTip = "Atualize o MTDesk no outro PC para usar estas opções.";
     }
 
-    // O outro PC só manda a lista de telas se entender as opções.
+    // As opções só valem depois que o outro PC manda a lista de telas.
     private void ShowScreens(string list)
     {
         var screens = list.Split('\n', StringSplitOptions.RemoveEmptyEntries);
@@ -47,7 +46,6 @@ public partial class RemoteWindow
             screens.Take(StreamOptions.PrimaryScreen).Select((s, i) =>
                 ((byte)i, $"Tela {i + 1} ({s.TrimEnd('*')}){(i == primary ? ", principal" : "")}")).ToArray());
         Tools.IsEnabled = true;
-        Tools.ToolTip = null;
         Change(_options);
     }
 

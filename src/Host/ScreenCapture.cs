@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -9,12 +8,18 @@ namespace MTDesk.Host;
 
 public sealed class ScreenCapture : IDisposable
 {
+    // Múltiplo do bloco do JPEG, para os pedaços não deixarem emenda.
+    private const int Tile = 64;
+    // Áreas grandes são divididas em faixas para comprimir em vários núcleos.
+    private const int MaxStripHeight = 4 * Tile;
+
     private readonly ImageCodecInfo _jpeg = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Jpeg.Guid);
-    private readonly EncoderParameters _parameters = new(1);
-    private readonly MemoryStream _stream = new();
     private Bitmap? _bitmap;
     private Bitmap? _scaled;
-    private int _quality;
+    private byte[] _current = [];
+    private byte[] _previous = [];
+    private Size _size;
+    private StreamOptions? _sent;
 
     // Monitores deste PC, um por linha, com * no principal.
     public static string List() => string.Join('\n',
@@ -26,7 +31,10 @@ public sealed class ScreenCapture : IDisposable
         return screen < all.Length ? all[screen].Bounds : Screen.PrimaryScreen!.Bounds;
     }
 
-    public byte[] Capture(StreamOptions options)
+    // Devolve só o que mudou desde o quadro anterior, ou null se nada mudou.
+    // Formato: largura, altura e quantidade (2 bytes cada); para cada pedaço, x, y, largura, altura
+    // (2 bytes cada), tamanho (4 bytes) e o JPEG.
+    public byte[]? Capture(StreamOptions options)
     {
         var bounds = BoundsOf(options.Screen);
         var bitmap = Sized(ref _bitmap, bounds.Size);
@@ -46,20 +54,101 @@ public sealed class ScreenCapture : IDisposable
             bitmap = scaled;
         }
 
-        if (_quality != options.Quality)
+        var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        try
         {
-            _quality = options.Quality;
-            _parameters.Param[0]?.Dispose();
-            _parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)_quality);
-        }
+            int length = data.Stride * data.Height;
+            if (_current.Length != length) _current = new byte[length];
+            Marshal.Copy(data.Scan0, _current, 0, length);
 
-        _stream.SetLength(0);
-        Span<byte> header = stackalloc byte[8];
-        BinaryPrimitives.WriteInt32LittleEndian(header, bounds.Width);
-        BinaryPrimitives.WriteInt32LittleEndian(header[4..], bounds.Height);
-        _stream.Write(header);
-        bitmap.Save(_stream, _jpeg, _parameters);
-        return _stream.ToArray();
+            // Mudou o que se pede (ou o tamanho): manda tudo de novo.
+            var wanted = options with { Fps = 0, Audio = false };
+            bool full = _sent != wanted || _size != bitmap.Size || _previous.Length != length;
+            var areas = Changed(bitmap.Size, data.Stride, full);
+            (_current, _previous) = (_previous, _current);
+            _size = bitmap.Size;
+            _sent = wanted;
+            return areas.Count == 0 ? null : Pack(data, areas, options.Quality);
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+    }
+
+    // O próximo quadro vai inteiro.
+    public void Reset() => _sent = null;
+
+    private List<Rectangle> Changed(Size size, int stride, bool full)
+    {
+        var areas = new List<Rectangle>();
+        for (int y = 0; y < size.Height; y += Tile)
+        {
+            int height = Math.Min(Tile, size.Height - y);
+            int start = -1;
+            for (int x = 0; x < size.Width + Tile; x += Tile)
+            {
+                bool changed = x < size.Width && (full || Differs(x, y, Math.Min(Tile, size.Width - x), height, stride));
+                if (changed && start < 0) start = x;
+                if (changed || start < 0) continue;
+                Add(areas, new Rectangle(start, y, Math.Min(x, size.Width) - start, height));
+                start = -1;
+            }
+        }
+        return areas;
+    }
+
+    private bool Differs(int x, int y, int width, int height, int stride)
+    {
+        for (int row = y; row < y + height; row++)
+        {
+            int offset = row * stride + x * 4;
+            if (!_current.AsSpan(offset, width * 4).SequenceEqual(_previous.AsSpan(offset, width * 4))) return true;
+        }
+        return false;
+    }
+
+    // Junta com o pedaço de cima quando os dois têm a mesma largura.
+    private static void Add(List<Rectangle> areas, Rectangle area)
+    {
+        int above = areas.FindLastIndex(a => a.X == area.X && a.Width == area.Width && a.Bottom == area.Y
+            && a.Height + area.Height <= MaxStripHeight);
+        if (above < 0) areas.Add(area);
+        else areas[above] = new Rectangle(area.X, areas[above].Y, area.Width, areas[above].Height + area.Height);
+    }
+
+    private byte[] Pack(BitmapData data, List<Rectangle> areas, byte quality)
+    {
+        var images = new byte[areas.Count][];
+        Parallel.For(0, areas.Count, i =>
+        {
+            var area = areas[i];
+            // Uma visão do mesmo trecho de memória, sem copiar.
+            using var piece = new Bitmap(area.Width, area.Height, data.Stride, PixelFormat.Format32bppRgb,
+                data.Scan0 + area.Y * data.Stride + area.X * 4);
+            using var parameters = new EncoderParameters(1);
+            parameters.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)quality);
+            using var stream = new MemoryStream();
+            piece.Save(stream, _jpeg, parameters);
+            images[i] = stream.ToArray();
+        });
+
+        using var output = new MemoryStream();
+        using var writer = new BinaryWriter(output);
+        writer.Write((ushort)_size.Width);
+        writer.Write((ushort)_size.Height);
+        writer.Write((ushort)areas.Count);
+        for (int i = 0; i < areas.Count; i++)
+        {
+            writer.Write((ushort)areas[i].X);
+            writer.Write((ushort)areas[i].Y);
+            writer.Write((ushort)areas[i].Width);
+            writer.Write((ushort)areas[i].Height);
+            writer.Write(images[i].Length);
+            writer.Write(images[i]);
+        }
+        writer.Flush();
+        return output.ToArray();
     }
 
     private static Bitmap Sized(ref Bitmap? bitmap, Size size)
@@ -67,7 +156,7 @@ public sealed class ScreenCapture : IDisposable
         if (bitmap is null || bitmap.Size != size)
         {
             bitmap?.Dispose();
-            bitmap = new Bitmap(size.Width, size.Height, PixelFormat.Format24bppRgb);
+            bitmap = new Bitmap(size.Width, size.Height, PixelFormat.Format32bppRgb);
         }
         return bitmap;
     }
@@ -96,8 +185,6 @@ public sealed class ScreenCapture : IDisposable
     {
         _bitmap?.Dispose();
         _scaled?.Dispose();
-        _parameters.Dispose();
-        _stream.Dispose();
     }
 
     [StructLayout(LayoutKind.Sequential)]
