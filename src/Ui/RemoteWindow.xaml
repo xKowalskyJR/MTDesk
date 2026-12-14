@@ -11,6 +11,7 @@
                         Background="#B42828" Padding="14,6" />
                 <TextBlock x:Name="DeviceName" DockPanel.Dock="Left" FontWeight="SemiBold" VerticalAlignment="Center"
                            MinWidth="110" Margin="4,0,0,0" />
+                <TextBlock x:Name="PrivacyText" DockPanel.Dock="Right" FontSize="12" VerticalAlignment="Center" Margin="0,0,14,0" />
                 <StackPanel x:Name="Tools" Orientation="Horizontal" HorizontalAlignment="Center" IsEnabled="False">
                     <ToggleButton x:Name="ScreenTab" Content="Tela" Style="{StaticResource ToolbarTab}" />
                     <ToggleButton x:Name="ImageTab" Content="Imagem" Style="{StaticResource ToolbarTab}" />

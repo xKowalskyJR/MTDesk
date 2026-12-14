@@ -36,4 +36,19 @@
     <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
     <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
   </ItemGroup>
+  <!-- A janela da tela preta é um .exe pequeno, compilado aqui e guardado dentro do MTDesk. -->
+  <ItemGroup>
+    <Compile Remove="helper\**" />
+  </ItemGroup>
+  <Target Name="BuildPrivacyWindow" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <FrameworkCompiler>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319\csc.exe</FrameworkCompiler>
+      <PrivacyWindow>$(IntermediateOutputPath)MTDeskTela.exe</PrivacyWindow>
+    </PropertyGroup>
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <Exec Command="&quot;$(FrameworkCompiler)&quot; /nologo /codepage:65001 /target:winexe /win32manifest:helper\app.manifest /out:&quot;$(PrivacyWindow)&quot; /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll helper\Tela.cs" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(PrivacyWindow)" LogicalName="MTDeskTela.exe" />
+    </ItemGroup>
+  </Target>
 </Project>

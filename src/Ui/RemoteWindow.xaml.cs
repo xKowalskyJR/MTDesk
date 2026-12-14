@@ -34,6 +34,7 @@ public partial class RemoteWindow : Window
         InitializeOptions();
 
         connection.FrameReceived += OnFrame;
+        connection.PrivacyReceived += state => Dispatcher.BeginInvoke(() => ShowPrivacy(state));
         connection.StatusReceived += text => Dispatcher.BeginInvoke(() => Title = $"{_title} - {text}");
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
@@ -65,6 +66,25 @@ public partial class RemoteWindow : Window
     }
 
     // Descomprime fora da thread da janela e só copia os pedaços prontos para a imagem na tela.
+    private void ShowPrivacy(PrivacyState state)
+    {
+        PrivacyText.Text = state switch
+        {
+            PrivacyState.Active => "● Tela preta ativa",
+            PrivacyState.Failed => "● Tela preta inativa",
+            _ => "Tela preta desligada",
+        };
+        PrivacyText.Foreground = state switch
+        {
+            PrivacyState.Active => Brushes.LightGreen,
+            PrivacyState.Failed => Brushes.OrangeRed,
+            _ => Brushes.Gray,
+        };
+        if (state == PrivacyState.Failed)
+            Dialog.Warn(this, "Tela preta inativa",
+                "A tela do computador remoto está visível para quem estiver diante dele.");
+    }
+
     private void OnFrame(byte[] data)
     {
         Size size;

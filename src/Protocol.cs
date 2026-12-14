@@ -15,6 +15,7 @@ public enum Msg : byte
     Pong = 12,
     Screens = 13,
     Sound = 14,
+    Privacy = 15,
 
     MouseMove = 20,
     MouseButton = 21,
@@ -24,6 +25,9 @@ public enum Msg : byte
     Ping = 25,
     Options = 26,
 }
+
+// Estado da tela preta, avisado a quem está controlando.
+public enum PrivacyState : byte { Off = 0, Active = 1, Failed = 2 }
 
 public enum AuthStatus : byte { Ok = 0, WrongPassword = 1, Locked = 2, Busy = 3 }
 

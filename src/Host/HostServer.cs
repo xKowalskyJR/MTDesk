@@ -30,6 +30,9 @@ public sealed class HostServer : IDisposable
     private TcpClient? _session;
     private volatile bool _stopped;
 
+    // Vale a partir da próxima conexão.
+    public volatile bool Privacy;
+
     public event Action<IPAddress>? SessionStarted;
     public event Action? SessionEnded;
     public event Action<string>? Log;
@@ -216,6 +219,22 @@ public sealed class HostServer : IDisposable
         var options = StreamOptions.Default;
         Send(Msg.Screens, Encoding.UTF8.GetBytes(ScreenCapture.List()));
 
+        PrivacyScreen? cover = null;
+        void Report(PrivacyState state) => Send(Msg.Privacy, [(byte)state]);
+        if (Privacy)
+        {
+            cover = PrivacyScreen.Start();
+            if (cover is null) Log?.Invoke("Não foi possível mostrar a tela preta.");
+            else
+                cover.Lost += () =>
+                {
+                    Log?.Invoke("A tela preta foi fechada.");
+                    try { Report(PrivacyState.Failed); }
+                    catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { }
+                };
+        }
+        Report(!Privacy ? PrivacyState.Off : cover is null ? PrivacyState.Failed : PrivacyState.Active);
+
         var video = new Thread(() => VideoLoop(client, Send, credits, () => Volatile.Read(ref options), stop.Token))
         { IsBackground = true, Name = "video" };
         var sound = new Thread(() => SoundLoop(Send, () => Volatile.Read(ref options).Audio, stop.Token))
@@ -227,6 +246,7 @@ public sealed class HostServer : IDisposable
             while (!_stopped)
             {
                 var (type, p) = Protocol.Read(stream, Protocol.MaxInputMessage);
+                cover?.KeepAlive();
                 switch (type)
                 {
                     case Msg.Options when p.Length == StreamOptions.Size:
@@ -263,6 +283,7 @@ public sealed class HostServer : IDisposable
         {
             stop.Cancel();
             client.Close();
+            cover?.Dispose();
             input.ReleaseAll();
             video.Join();
             sound.Join(1000); // o driver de áudio não pode segurar o fim da sessão

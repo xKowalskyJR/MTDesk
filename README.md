@@ -27,6 +27,14 @@ Dá pra marcar pra ele abrir junto com o Windows já aceitando conexão. Ele tam
 
 Marcando "Controlar programas de administrador", o Windows pede confirmação uma vez, o MTDesk é copiado para `Arquivos de Programas` e passa a abrir elevado, sem perguntar de novo. As configurações vão para uma pasta onde só administrador grava. Lembre que, assim, quem tiver a senha tem controle de administrador do PC.
 
+## Tela preta
+
+Com o modo administrador ligado, dá para marcar "Tela preta durante o acesso": enquanto alguém estiver conectado, os monitores do computador controlado ficam pretos, e quem controla continua vendo tudo. Ela some quando a conexão termina ou fica muda por 20 segundos.
+
+Para cobrir também o menu Iniciar, o MTDesk cria um certificado naquele computador, marca como confiável, assina a janela preta e apaga a chave. Desmarcar a opção remove o certificado. Em computador de empresa, confira antes se isso é permitido.
+
+A tela de bloqueio, a de Ctrl+Alt+Del e a confirmação de administrador aparecem por cima, e o ponteiro do mouse continua visível.
+
 ## Sobre segurança
 
 A conexão usa TLS. A senha não é enviada: cada lado prova pro outro que sabe qual é, e essa prova fica presa ao certificado daquela conexão. Depois de cinco erros o IP fica bloqueado por 5 minutos.

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -7,6 +8,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MTDesk.Host;
+
+using PrivacyScreen = MTDesk.Host.PrivacyScreen;
 
 namespace MTDesk.Ui;
 
@@ -40,6 +43,8 @@ public partial class MainWindow : Window
 
         AdminCheck.IsChecked = AdminMode.Active;
         AdminCheck.Click += (_, _) => ToggleAdminMode();
+        PrivacyCheck.IsChecked = AdminMode.Active && _settings.PrivacyScreen;
+        PrivacyCheck.Click += async (_, _) => await TogglePrivacyAsync();
 
         _loading = true;
         StartupCheck.IsChecked = _settings.StartWithWindows;
@@ -91,6 +96,9 @@ public partial class MainWindow : Window
 
         if (_settings.Network is null && !_autostart) await ChooseNetworkAsync();
         else await RefreshNetworkAsync();
+
+        // Depois de uma atualização, a janela da tela preta precisa ser assinada de novo.
+        if (AdminMode.Active && _settings.PrivacyScreen && !PrivacyScreen.Installed) await InstallPrivacyAsync();
 
         if (_settings.StartWithWindows && _settings.Network is not null)
         {
@@ -233,12 +241,70 @@ public partial class MainWindow : Window
         }
         if (confirmed && !enable)
         {
+            _settings.PrivacyScreen = false;
+            SaveSettings();
             var source = AdminMode.Uninstall();
             Dialog.Info(this, "Modo administrador desligado", $"Abra o MTDesk novamente em:\n{source}");
             Close();
             return;
         }
         AdminCheck.IsChecked = !enable;
+    }
+
+    private async Task TogglePrivacyAsync()
+    {
+        bool enable = PrivacyCheck.IsChecked == true;
+        if (enable && !AdminMode.Active)
+        {
+            PrivacyCheck.IsChecked = false;
+            Dialog.Info(this, "Ative o modo administrador",
+                "Para usar a tela preta, marque antes \"Controlar programas de administrador\".");
+            return;
+        }
+        if (enable && !Dialog.Confirm(this, "Ativar a tela preta?",
+                "Enquanto houver alguém conectado, a tela deste computador fica preta. Para isso é instalado aqui " +
+                "um certificado, criado neste computador e removido quando a opção é desativada.",
+                "Ativar", "Cancelar"))
+        {
+            PrivacyCheck.IsChecked = false;
+            return;
+        }
+
+        if (enable) enable = await InstallPrivacyAsync();
+        else
+        {
+            try { PrivacyScreen.Remove(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
+            {
+                Warn($"Não foi possível remover a tela preta: {e.Message}");
+            }
+        }
+
+        PrivacyCheck.IsChecked = enable;
+        _settings.PrivacyScreen = enable;
+        SaveSettings();
+        if (_server is not null) _server.Privacy = enable;
+    }
+
+    private async Task<bool> InstallPrivacyAsync()
+    {
+        PrivacyCheck.IsEnabled = false;
+        try
+        {
+            await Task.Run(PrivacyScreen.Install);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException
+            or CryptographicException or System.ComponentModel.Win32Exception)
+        {
+            Log.Write($"tela preta: {e}");
+            Warn($"Não foi possível ativar a tela preta: {e.Message}");
+            return false;
+        }
+        finally
+        {
+            PrivacyCheck.IsEnabled = true;
+        }
     }
 
     private void ApplyStartup(bool enabled)
@@ -294,6 +360,7 @@ public partial class MainWindow : Window
                 Log.Step("em sessão");
             });
             server.SessionEnded += () => Dispatcher.BeginInvoke(CloseNotice);
+            server.Privacy = AdminMode.Active && _settings.PrivacyScreen;
             server.Start();
             _server = server;
         }

@@ -1,0 +1,177 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
+
+namespace MTDesk.Host;
+
+// Tela preta no computador controlado enquanto houver alguém conectado.
+// O Windows só deixa uma janela cobrir o menu Iniciar se o programa dela for assinado e estiver em
+// "Arquivos de Programas". Por isso, ao ativar, é criado um certificado só deste computador, a janela
+// é assinada com ele e a chave privada é apagada na hora. Desativar remove tudo.
+public sealed class PrivacyScreen : IDisposable
+{
+    private const string Subject = "CN=MTDesk tela de privacidade";
+    private const string ResourceName = "MTDeskTela.exe";
+
+    private static string Helper => Path.Combine(AdminMode.Folder, ResourceName);
+    private static string Marker => Path.Combine(AdminMode.Folder, "tela.versao");
+
+    private readonly Process _process;
+    private readonly EventWaitHandle _alive;
+    private volatile bool _closing;
+
+    public event Action? Lost;
+
+    private PrivacyScreen(Process process, EventWaitHandle alive)
+    {
+        _process = process;
+        _alive = alive;
+        _process.EnableRaisingEvents = true;
+        _process.Exited += (_, _) => { if (!_closing) Lost?.Invoke(); };
+    }
+
+    // Instalada e da mesma versão que este executável.
+    public static bool Installed =>
+        File.Exists(Helper) && File.Exists(Marker) && File.ReadAllText(Marker) == Revision(Resource());
+
+    // Roda elevado, no modo administrador.
+    public static void Install()
+    {
+        Remove();
+        var program = Resource();
+        File.WriteAllBytes(Helper, program);
+        try
+        {
+            Sign(Helper);
+            File.WriteAllText(Marker, Revision(program));
+        }
+        catch
+        {
+            Remove();
+            throw;
+        }
+    }
+
+    public static void Remove()
+    {
+        using (var store = new X509Store(StoreName.Root, StoreLocation.LocalMachine))
+        {
+            store.Open(OpenFlags.ReadWrite);
+            foreach (var certificate in store.Certificates.Find(X509FindType.FindBySubjectDistinguishedName, Subject, false))
+                store.Remove(certificate);
+        }
+        File.Delete(Marker);
+        File.Delete(Helper);
+    }
+
+    // Devolve null se a tela preta não puder ser mostrada.
+    public static PrivacyScreen? Start()
+    {
+        if (!AdminMode.Active || !Installed) return null;
+
+        var suffix = Guid.NewGuid().ToString("N");
+        using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, $@"Local\MTDesk.Tela.Pronta.{suffix}");
+        var alive = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\MTDesk.Tela.Viva.{suffix}");
+
+        var info = new ProcessStartInfo(Helper) { UseShellExecute = true };
+        info.ArgumentList.Add(Environment.ProcessId.ToString());
+        info.ArgumentList.Add($@"Local\MTDesk.Tela.Pronta.{suffix}");
+        info.ArgumentList.Add($@"Local\MTDesk.Tela.Viva.{suffix}");
+
+        Process? process = null;
+        try
+        {
+            process = Process.Start(info);
+            var limit = Stopwatch.StartNew();
+            while (process is { HasExited: false } && limit.ElapsedMilliseconds < 6000)
+                if (ready.WaitOne(100))
+                    return new PrivacyScreen(process, alive);
+            if (process is { HasExited: false }) process.Kill();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log.Write($"tela preta: {e.Message}");
+        }
+        process?.Dispose();
+        alive.Dispose();
+        return null;
+    }
+
+    // Chamado a cada mensagem do outro lado.
+    public void KeepAlive()
+    {
+        if (!_closing) _alive.Set();
+    }
+
+    public void Dispose()
+    {
+        _closing = true;
+        try
+        {
+            if (!_process.HasExited) _process.Kill();
+            _process.WaitForExit(3000);
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log.Write($"tela preta: {e.Message}"); // o silêncio faz a janela se fechar sozinha
+        }
+        _process.Dispose();
+        _alive.Dispose();
+    }
+
+    private static byte[] Resource()
+    {
+        using var source = typeof(PrivacyScreen).Assembly.GetManifestResourceStream(ResourceName)!;
+        var copy = new MemoryStream();
+        source.CopyTo(copy);
+        return copy.ToArray();
+    }
+
+    private static string Revision(byte[] program) => Convert.ToHexString(SHA256.HashData(program));
+
+    private static void Sign(string path)
+    {
+        string script = $$"""
+            $ErrorActionPreference = 'Stop'
+            $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject '{{Subject}}' `
+                -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddYears(10)
+            try {
+                $public = New-Object Security.Cryptography.X509Certificates.X509Certificate2 (,$cert.RawData)
+                $store = New-Object Security.Cryptography.X509Certificates.X509Store 'Root', 'LocalMachine'
+                $store.Open('ReadWrite')
+                $store.Add($public)
+                $store.Close()
+                $result = Set-AuthenticodeSignature -FilePath '{{path}}' -Certificate $cert -HashAlgorithm SHA256
+                if ($result.Status -ne 'Valid') { throw $result.StatusMessage }
+            }
+            finally {
+                Remove-Item "Cert:\LocalMachine\My\$($cert.Thumbprint)" -DeleteKey
+            }
+            """;
+        var file = Path.Combine(AdminMode.Folder, "assinar.ps1");
+        File.WriteAllText(file, script, new UTF8Encoding(true));
+        try
+        {
+            var windows = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0");
+            var info = new ProcessStartInfo(Path.Combine(windows, "powershell.exe"),
+                $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"{file}\"")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+            };
+            // Só os módulos do Windows: nada de pasta que um programa sem privilégio possa alterar.
+            info.Environment["PSModulePath"] = Path.Combine(windows, "Modules");
+            using var process = Process.Start(info)!;
+            var errors = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(60_000) || process.ExitCode != 0)
+                throw new InvalidOperationException("O Windows não assinou a janela de privacidade. " +
+                    (errors.IsCompleted ? errors.Result.Trim() : ""));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+}

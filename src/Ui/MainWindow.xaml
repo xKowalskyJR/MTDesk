@@ -111,6 +111,8 @@
                     <CheckBox x:Name="StartupCheck" Content="Iniciar com o Windows e permitir acesso" Margin="0,14,0,0" />
                     <CheckBox x:Name="AdminCheck" Content="Controlar programas de administrador" Margin="0,10,0,0"
                               ToolTip="Necessário para controlar o Gerenciador de Tarefas e outros programas elevados." />
+                    <CheckBox x:Name="PrivacyCheck" Content="Tela preta durante o acesso" Margin="0,10,0,0"
+                              ToolTip="Quem estiver diante deste computador não vê o que é feito remotamente." />
                     <Button x:Name="AllowButton" Content="Permitir acesso" Style="{StaticResource Primary}" Padding="16,11" Margin="0,16,0,0" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
                         <Ellipse x:Name="StatusDot" Width="9" Height="9" />

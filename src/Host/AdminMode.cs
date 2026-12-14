@@ -75,6 +75,7 @@ public static class AdminMode
     // Volta ao modo comum. Roda no processo elevado. Devolve de onde o programa foi instalado.
     public static string Uninstall()
     {
+        PrivacyScreen.Remove();
         Tasks($"/Delete /F /TN \"{LogonTask}\"");
         Tasks($"/Delete /F /TN \"{OpenTask}\"");
         var user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MTDesk");

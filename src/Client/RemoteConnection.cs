@@ -19,6 +19,7 @@ public sealed class RemoteConnection : IDisposable
     public event Action<string>? StatusReceived;
     public event Action<string>? ScreensReceived;
     public event Action<byte[]>? SoundReceived;
+    public event Action<PrivacyState>? PrivacyReceived;
     public event Action<string>? Closed;
 
     private RemoteConnection(TcpClient client, SslStream stream)
@@ -126,6 +127,7 @@ public sealed class RemoteConnection : IDisposable
                 else if (type == Msg.Status) StatusReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Screens) ScreensReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Sound) SoundReceived?.Invoke(payload);
+                else if (type == Msg.Privacy && payload.Length == 1) PrivacyReceived?.Invoke((PrivacyState)payload[0]);
             }
         }
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
