@@ -27,8 +27,11 @@ public static class HangReport
             if (thread.ThreadState == System.Diagnostics.ThreadState.Wait) report.Append($" ({thread.WaitReason})");
         }
 
+        // A pilha vem primeiro: é o retrato do momento da trava.
         foreach (var frame in Stack(process.Handle, threadId, modules))
             report.Append($"\n  em {frame}");
+
+        Windows(report, threadId);
 
         foreach (var module in modules)
         {
@@ -40,6 +43,34 @@ public static class HangReport
             report.Append($"\n  DLL de terceiro: {module.ModuleName} ({(company.Length > 0 ? company : "sem fabricante")})");
         }
         return report.ToString();
+    }
+
+    // Janelas do programa e para onde o teclado e o mouse estão indo. De outros programas, só o nome do processo.
+    private static void Windows(StringBuilder report, uint threadId)
+    {
+        var info = new GuiThreadInfo { Size = Marshal.SizeOf<GuiThreadInfo>() };
+        if (GetGUIThreadInfo(threadId, ref info))
+            report.Append($"\n  entrada: flags=0x{info.Flags:X} ativa=0x{info.Active:X} foco=0x{info.Focus:X} captura=0x{info.Capture:X}");
+
+        var foreground = GetForegroundWindow();
+        GetWindowThreadProcessId(foreground, out uint owner);
+        try
+        {
+            using var other = Process.GetProcessById((int)owner);
+            report.Append($"\n  em primeiro plano: 0x{foreground:X} ({other.ProcessName})");
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+
+        EnumThreadWindows(threadId, (window, _) =>
+        {
+            if (!IsWindowVisible(window)) return true;
+            var title = new StringBuilder(100);
+            InternalGetWindowText(window, title, title.Capacity);
+            bool answers = SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 0x0002, 2000, out _) != IntPtr.Zero;
+            report.Append($"\n  janela 0x{window:X} \"{title}\": habilitada={IsWindowEnabled(window)} " +
+                $"travada para o Windows={IsHungAppWindow(window)} responde={answers}");
+            return true;
+        }, IntPtr.Zero);
     }
 
     private static string Company(ProcessModule module)
@@ -124,6 +155,27 @@ public static class HangReport
     }
 
     private static void Zero(IntPtr memory, int size) => Marshal.Copy(new byte[size], 0, memory, size);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct GuiThreadInfo
+    {
+        public int Size;
+        public int Flags;
+        public IntPtr Active, Focus, Capture, MenuOwner, MoveSize, Caret;
+        public int Left, Top, Right, Bottom;
+    }
+
+    private delegate bool WindowVisitor(IntPtr window, IntPtr parameter);
+
+    [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint threadId, ref GuiThreadInfo info);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")] private static extern bool EnumThreadWindows(uint threadId, WindowVisitor visitor, IntPtr parameter);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int InternalGetWindowText(IntPtr window, StringBuilder text, int size);
+    [DllImport("user32.dll")] private static extern IntPtr SendMessageTimeout(IntPtr window, int message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll")] private static extern IntPtr OpenThread(uint access, bool inherit, uint threadId);

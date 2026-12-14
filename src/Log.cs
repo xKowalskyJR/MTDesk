@@ -46,6 +46,9 @@ public static class Log
                 Write($"Janela sem responder. Última etapa: {_step}");
                 try { Write(HangReport.Describe(windowThread)); }
                 catch (Exception e) { Write($"Não consegui diagnosticar: {e.Message}"); }
+                var urgent = dispatcher.BeginInvoke(DispatcherPriority.Send, () => { });
+                bool ran = urgent.Wait(TimeSpan.FromSeconds(2)) == DispatcherOperationStatus.Completed;
+                Write($"Tarefa de prioridade alta: {(ran ? "atendida" : "não atendida")}");
                 answer.Wait();
                 Write("Janela voltou a responder.");
             }
