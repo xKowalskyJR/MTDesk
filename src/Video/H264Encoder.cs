@@ -146,10 +146,17 @@ public sealed class H264Encoder : IDisposable
     public byte[]? Encode(IntPtr bgra, int stride, int width, int height, bool keyFrame)
     {
         Yuv.FromBgra(bgra, stride, width, height, _nv12, CodedWidth, CodedHeight);
+        return EncodeNv12(_nv12, keyFrame);
+    }
+
+    // Recebe o quadro já convertido (Yuv.FromBgra), para a conversão poder acontecer enquanto o quadro anterior é codificado.
+    public byte[]? EncodeNv12(byte[] nv12, bool keyFrame)
+    {
+        if (nv12.Length != _nv12.Length) throw new ArgumentException("Tamanho do quadro.");
         if (keyFrame) Mf.Codec(_codec, Mf.ApiForceKey, 1u);
 
         Mf.Clear(_inputBuffer);
-        Mf.Write(_inputBuffer, _nv12);
+        Mf.Write(_inputBuffer, nv12);
         Mf.Stamp(_inputSample, _time, 10_000_000L / _fps);
         _time += 10_000_000L / _fps;
 

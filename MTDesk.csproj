@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <!-- Só para a captura de tela e os tipos de mouse; a interface é WPF. -->
+    <!-- SÃ³ para a captura de tela e os tipos de mouse; a interface Ã© WPF. -->
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -11,17 +11,17 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);WFO0003;WFAC010</NoWarn>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
-    <Version>1.7.8</Version>
+    <Version>1.7.9</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <!-- Comprimir deixa o arquivo menor, mas quase dobra a memória usada. -->
+    <!-- Comprimir deixa o arquivo menor, mas quase dobra a memÃ³ria usada. -->
     <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
 
-    <!-- Sem caminhos da máquina de quem compilou dentro do executável. -->
+    <!-- Sem caminhos da mÃ¡quina de quem compilou dentro do executÃ¡vel. -->
     <DebugType>none</DebugType>
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
 
@@ -41,7 +41,7 @@
     <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" />
     <AssemblyMetadata Include="UpdatePublicKey" Value="$(UpdatePublicKey)" />
   </ItemGroup>
-  <!-- A janela da tela preta é um .exe pequeno, compilado aqui e guardado dentro do MTDesk. -->
+  <!-- A janela da tela preta Ã© um .exe pequeno, compilado aqui e guardado dentro do MTDesk. -->
   <ItemGroup>
     <Compile Remove="helper\**" />
   </ItemGroup>
