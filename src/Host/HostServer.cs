@@ -303,6 +303,7 @@ public sealed class HostServer : IDisposable
                 reported = hidden;
                 streak = 0;
                 pacer.Game = hidden;
+                if (hidden) Log?.Invoke(DescribeForeground());
                 Log?.Invoke(Loc.T(hidden ? "Jogo detectado: mouse em modo relativo." : "Jogo encerrado: mouse em modo normal."));
                 TrySend(Msg.GameCursor, [(byte)(hidden ? 1 : 0)]);
             }
@@ -590,6 +591,47 @@ public sealed class HostServer : IDisposable
     }
 
     private const int CaptureLimitMs = 8000;
+
+    // Qual programa está em primeiro plano e se ele tem mais privilégio que o MTDesk (aí o Windows bloqueia o mouse e o teclado).
+    private static string DescribeForeground()
+    {
+        var window = GetForegroundWindow();
+        GetWindowThreadProcessId(window, out uint pid);
+        string name = "?";
+        bool elevated = false;
+        var process = OpenProcess(0x1000, false, pid);
+        if (process != IntPtr.Zero)
+        {
+            try
+            {
+                var buffer = new System.Text.StringBuilder(260);
+                int size = buffer.Capacity;
+                if (QueryFullProcessImageName(process, 0, buffer, ref size)) name = System.IO.Path.GetFileName(buffer.ToString());
+                if (OpenProcessToken(process, 8, out var token))
+                {
+                    try
+                    {
+                        int elevation = 0;
+                        if (GetTokenInformation(token, 20, ref elevation, 4, out _)) elevated = elevation != 0;
+                    }
+                    finally { CloseHandle(token); }
+                }
+            }
+            finally { CloseHandle(process); }
+        }
+        bool self = AdminMode.Active;
+        string text = Loc.F("Em primeiro plano: {0} ({1}).", name, Loc.T(elevated ? "administrador" : "usuário comum"));
+        if (elevated && !self) text += " " + Loc.T("O MTDesk deste computador não é administrador: o Windows pode bloquear o mouse e o teclado. Ative o modo administrador.");
+        return text;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint pid);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, System.Text.StringBuilder name, ref int size);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")] private static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")] private static extern bool GetTokenInformation(IntPtr token, int kind, ref int info, int length, out int needed);
 
     private static readonly int[] SystemCursors = [32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651];
     private static readonly IntPtr[] SystemHandles = SystemCursors.Select(id => LoadCursor(IntPtr.Zero, id)).ToArray();

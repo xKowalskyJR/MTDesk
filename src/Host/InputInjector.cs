@@ -85,7 +85,15 @@ public sealed class InputInjector
         Send(input);
     }
 
-    private static void Send(INPUT input) => SendInput(1, [input], Marshal.SizeOf<INPUT>());
+    private static long _refused;
+
+    // Vira verdadeiro (uma vez) quando o Windows recusa a entrada: acontece se a janela em primeiro plano roda como administrador e o MTDesk não.
+    public static bool Refused => Interlocked.Read(ref _refused) > 0;
+
+    private static void Send(INPUT input)
+    {
+        if (SendInput(1, [input], Marshal.SizeOf<INPUT>()) == 0) Interlocked.Increment(ref _refused);
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct INPUT { public uint type; public UNION u; }
