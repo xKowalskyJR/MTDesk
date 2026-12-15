@@ -266,6 +266,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Aguardando a tela..."] = "Waiting for the screen...",
         ["Cancelar o envio"] = "Cancel transfer",
         ["Baixa"] = "Low",
+        ["Transmissão: {0} quadros/s, captura e codificação {1} ms, espera pela confirmação {2} ms, janela {3}, qualidade -{4}."] = "Stream: {0} frames/s, capture and encoding {1} ms, waiting for acknowledgement {2} ms, window {3}, quality -{4}.",
         ["Automática"] = "Automatic",
         ["Média"] = "Medium",
         ["Alta"] = "High",

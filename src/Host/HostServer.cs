@@ -478,6 +478,9 @@ public sealed class HostServer : IDisposable
         // Quadros com qualidade reduzida são refeitos quando a tela para.
         bool blurry = false;
         var still = new Stopwatch();
+        // Resumo a cada 5 s no registro: onde o tempo de cada quadro vai (quadros por segundo, captura, espera pela confirmação).
+        var report = Stopwatch.StartNew();
+        long frames = 0, grabTicks = 0, blockedTicks = 0, idleSince = Stopwatch.GetTimestamp();
         // Sem isto as esperas curtas arredondam para 15 ms e o vídeo não passa de 30 quadros.
         timeBeginPeriod(1);
         try
@@ -491,6 +494,7 @@ public sealed class HostServer : IDisposable
                     stop.WaitHandle.WaitOne(3);
                     continue;
                 }
+                blockedTicks += Stopwatch.GetTimestamp() - idleSince;
                 clock.Restart();
 
                 var current = options();
@@ -523,6 +527,7 @@ public sealed class HostServer : IDisposable
                 }
                 pulse.Since = Environment.TickCount64;
                 pulse.Capturing = true;
+                long grabStart = Stopwatch.GetTimestamp();
                 try
                 {
                     if (video)
@@ -560,6 +565,7 @@ public sealed class HostServer : IDisposable
                 finally
                 {
                     pulse.Capturing = false;
+                    grabTicks += Stopwatch.GetTimestamp() - grabStart;
                 }
                 if (stop.IsCancellationRequested) return; // thread abandonada que acabou de destravar
 
@@ -571,13 +577,27 @@ public sealed class HostServer : IDisposable
                 {
                     pacer.Sent();
                     send(video ? Msg.VideoFrame : Msg.Frame, frame);
+                    frames++;
                     if (!video) blurry |= quality < current.Quality;
                     still.Restart();
                     unavailable = false;
                 }
 
+                if (report.ElapsedMilliseconds >= 5000)
+                {
+                    if (frames > 20)
+                    {
+                        double seconds = report.Elapsed.TotalSeconds, ms = 1000.0 / Stopwatch.Frequency;
+                        Log?.Invoke(Loc.F("Transmissão: {0} quadros/s, captura e codificação {1} ms, espera pela confirmação {2} ms, janela {3}, qualidade -{4}.",
+                            (frames / seconds).ToString("F0"), (grabTicks * ms / frames).ToString("F1"),
+                            (blockedTicks * ms / frames).ToString("F1"), pacer.Window, pacer.Cut));
+                    }
+                    (frames, grabTicks, blockedTicks) = (0, 0, 0);
+                    report.Restart();
+                }
                 int wait = 1000 / current.Fps - (int)clock.ElapsedMilliseconds;
                 if (wait > 0) stop.WaitHandle.WaitOne(wait);
+                idleSince = Stopwatch.GetTimestamp();
             }
         }
         catch (OperationCanceledException) { }

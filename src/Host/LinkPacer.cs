@@ -36,6 +36,11 @@ public sealed class LinkPacer
         }
     }
 
+    public int Cut
+    {
+        get { lock (_sync) return _cut; }
+    }
+
     public int InFlight
     {
         get { lock (_sync) return _sent.Count; }
