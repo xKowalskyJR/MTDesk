@@ -514,6 +514,7 @@ public sealed class HostServer : IDisposable
                 }
                 byte[]? frame = null;
                 bool video = useVideo();
+                pacer.Video = video;
                 if (video != wasVideo)
                 {
                     capture.Reset();

@@ -266,6 +266,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Aguardando a tela..."] = "Waiting for the screen...",
         ["Cancelar o envio"] = "Cancel transfer",
         ["Baixa"] = "Low",
+        ["Automática"] = "Automatic",
         ["Média"] = "Medium",
         ["Alta"] = "High",
         ["Original"] = "Original",

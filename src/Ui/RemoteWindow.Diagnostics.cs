@@ -166,7 +166,7 @@ public partial class RemoteWindow
         Set("Tamanho médio do quadro", $"{_frameKb:F0} KB");
         Set("Decodificação", $"{_decodeMs:F1} ms");
         Set("Resolução remota", _canvas is null ? "-" : $"{_canvas.PixelWidth} x {_canvas.PixelHeight}");
-        Set("Ajuste escolhido", $"{_options.Quality}% · {_options.Scale}% · {_options.Fps} fps");
+        Set("Ajuste escolhido", $"{(_options.Quality == StreamOptions.Automatic ? Loc.T("Automática") : _options.Quality + "%")} · {_options.Scale}% · {_options.Fps} fps");
         Set("Segurança", connection?.Security ?? "-");
         Set("Endereço remoto", connection?.RemoteEndpoint ?? "-");
         Set("Tempo conectado", connection is null ? "-" : connection.Elapsed.ToString(@"hh\:mm\:ss"));

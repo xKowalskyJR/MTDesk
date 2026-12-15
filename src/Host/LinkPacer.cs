@@ -6,7 +6,8 @@ namespace MTDesk.Host;
 // deixa menos quadros a caminho, para a imagem não ficar atrasada em relação ao mouse.
 public sealed class LinkPacer
 {
-    public const int FramesInFlight = 3;
+    public const int FramesInFlight = 4;
+    private const int Normal = 3;
     private const int Slack = 90, Limit = 350, MinQuality = 25;
 
     private readonly object _sync = new();
@@ -14,14 +15,25 @@ public sealed class LinkPacer
     private readonly Queue<long> _sent = new();
     private long _best = long.MaxValue, _bestSince, _lastCut;
     private int _cut;
-    private volatile bool _game;
+    private volatile bool _game, _video;
 
     // Em jogo a imagem precisa chegar logo: menos quadros a caminho e menos tolerância ao atraso.
     public bool Game { set => _game = value; }
 
+    // O vídeo H.264 não tem como reduzir quadro a quadro: com poucos quadros a caminho o fps cai pelo tempo de ida e volta,
+    // não pela banda. Por isso ele ganha uma janela maior e só encolhe de verdade com a rede engasgada.
+    public bool Video { set => _video = value; }
+
     public int Window
     {
-        get { lock (_sync) return _cut >= 36 ? 1 : _cut > 0 || _game ? 2 : FramesInFlight; }
+        get
+        {
+            lock (_sync)
+            {
+                if (_video) return _cut >= 48 ? 2 : FramesInFlight;
+                return _cut >= 36 ? 1 : _cut > 0 || _game ? 2 : Normal;
+            }
+        }
     }
 
     public int InFlight

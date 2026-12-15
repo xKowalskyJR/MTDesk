@@ -33,7 +33,7 @@ public partial class RemoteWindow
         _options = _saved.Apply(StreamOptions.Default);
 
         Choices(QualityList, "quality", _options.Quality, v => _options with { Quality = v },
-            (35, Loc.T("Baixa")), (65, Loc.T("Média")), (85, Loc.T("Alta")));
+            (StreamOptions.Automatic, Loc.T("Automática")), (35, Loc.T("Baixa")), (65, Loc.T("Média")), (85, Loc.T("Alta")));
         Choices(ScaleList, "scale", _options.Scale, v => _options with { Scale = v },
             (50, "50%"), (75, "75%"), (100, Loc.T("Original")));
         Choices(FpsList, "fps", _options.Fps, v => _options with { Fps = v },
@@ -306,7 +306,7 @@ public partial class RemoteWindow
 
 public sealed class ViewerOptions
 {
-    public byte Quality { get; set; } = StreamOptions.Default.Quality;
+    public byte Quality { get; set; } = StreamOptions.Automatic;
     public byte Fps { get; set; } = StreamOptions.Default.Fps;
     public byte Scale { get; set; } = StreamOptions.Default.Scale;
     public bool RemoteCursor { get; set; } = StreamOptions.Default.RemoteCursor;
