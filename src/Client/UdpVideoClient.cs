@@ -39,7 +39,9 @@ public sealed class UdpVideoClient : IDisposable
     private readonly BlockingCollection<(uint Id, byte[] Data)> _ready = new();
     private readonly Dictionary<uint, Partial> _frames = new();
     private readonly Dictionary<uint, Miss> _missing = new();
-    private readonly object _sync = new(), _ackSync = new();
+    private readonly object _sync = new(), _ackSync = new(), _inputSync = new();
+    private int _inputX, _inputY;
+    private long _hostActive;
 
     private uint _next, _high, _ack, _current;
     private bool _started, _haveSeq, _needKey = true, _hasAck;
@@ -71,6 +73,30 @@ public sealed class UdpVideoClient : IDisposable
         new Thread(Receive) { IsBackground = true, Name = "udp-receive" }.Start();
         new Thread(Deliver) { IsBackground = true, Name = "udp-video" }.Start();
         new Thread(Tick) { IsBackground = true, Name = "udp-timer" }.Start();
+    }
+
+    // O host recebe nossos datagramas e nós os dele: o mouse pode ir por aqui.
+    public bool InputReady => Receiving && Interlocked.Read(ref _hostActive) == 1;
+
+    public void SendMove(ushort x, ushort y)
+    {
+        Span<byte> plain = stackalloc byte[4];
+        BinaryPrimitives.WriteUInt16LittleEndian(plain, x);
+        BinaryPrimitives.WriteUInt16LittleEndian(plain[2..], y);
+        Transmit(UdpWire.MouseMove, plain);
+    }
+
+    public void SendDelta(short dx, short dy)
+    {
+        Span<byte> plain = stackalloc byte[8];
+        lock (_inputSync)
+        {
+            _inputX += dx;
+            _inputY += dy;
+            BinaryPrimitives.WriteInt32LittleEndian(plain, _inputX);
+            BinaryPrimitives.WriteInt32LittleEndian(plain[4..], _inputY);
+            Transmit(UdpWire.MouseDelta, plain);
+        }
     }
 
     public bool Receiving => Environment.TickCount64 - Interlocked.Read(ref _lastHost) < 1500 && Interlocked.Read(ref _lastHost) != 0;
@@ -141,6 +167,7 @@ public sealed class UdpVideoClient : IDisposable
             Interlocked.Increment(ref _packets);
             Track(seq, now);
             if (type == UdpWire.Data && plain.Length > UdpWire.DataHeader) Store(seq, plain, now);
+            else if (type == UdpWire.Beacon && plain.Length >= 1) Interlocked.Exchange(ref _hostActive, plain[0]);
             Advance(now);
         }
     }

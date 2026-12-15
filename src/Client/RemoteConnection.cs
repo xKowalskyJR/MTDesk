@@ -157,6 +157,12 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
             udp.AckCurrent();
             return;
         }
+        if (type is Msg.MouseMove or Msg.MouseDelta && payload is { Length: 4 } && _udp is { InputReady: true } mouse)
+        {
+            if (type == Msg.MouseMove) mouse.SendMove(BitConverter.ToUInt16(payload, 0), BitConverter.ToUInt16(payload, 2));
+            else mouse.SendDelta(BitConverter.ToInt16(payload, 0), BitConverter.ToInt16(payload, 2));
+            return;
+        }
         try { _outgoing.Add((type, payload ?? [])); }
         catch (InvalidOperationException) { }
     }

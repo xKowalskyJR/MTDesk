@@ -8,7 +8,7 @@ namespace MTDesk;
 // Formato: tipo (1 byte), contador (8 bytes), conteúdo cifrado, marca de autenticação (16 bytes).
 public static class UdpWire
 {
-    public const byte Data = 1, Beacon = 6, Hello = 2, Ack = 3, Nack = 4, KeyRequest = 5;
+    public const byte Data = 1, Beacon = 6, Hello = 2, Ack = 3, Nack = 4, KeyRequest = 5, MouseMove = 7, MouseDelta = 8;
     public const int Chunk = 1100;
     public const int DataHeader = 9;
     public const int KeySize = 32;

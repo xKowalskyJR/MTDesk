@@ -266,7 +266,7 @@ public sealed class HostServer : IDisposable
         UdpSession? datagrams = null;
         if (_udp is not null && Video.H264Encoder.Supported && client.Client.RemoteEndPoint is IPEndPoint peer)
         {
-            datagrams = _udp.Open(peer.Address,
+            datagrams = _udp.Open(peer.Address, input,
                 () => { pacer.Acked(); if (credits.CurrentCount < LinkPacer.FramesInFlight) credits.Release(); },
                 () => Volatile.Write(ref keyRequested, 1));
             byte[] offer = new byte[2 + UdpWire.KeySize];

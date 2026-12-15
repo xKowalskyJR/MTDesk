@@ -40,13 +40,6 @@
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="8" Margin="7,2,0,0" />
                         </StackPanel>
                     </ToggleButton>
-                    <ToggleButton x:Name="ImageTab" ToolTip="{ui:Tr 'Ajustar imagem'}" Style="{StaticResource ToolbarTab}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE9E9;" Margin="0,0,7,0" />
-                            <TextBlock Text="{ui:Tr 'Ajustar imagem'}" Tag="label" />
-                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="8" Margin="7,2,0,0" />
-                        </StackPanel>
-                    </ToggleButton>
                     <ToggleButton x:Name="OptionsTab" ToolTip="{ui:Tr 'Opções'}" Style="{StaticResource ToolbarTab}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE713;" Margin="0,0,7,0" />
@@ -93,15 +86,10 @@
 
         <Popup x:Name="ScreenPopup" PlacementTarget="{Binding ElementName=ScreenTab}"
                IsOpen="{Binding IsChecked, ElementName=ScreenTab}" Style="{StaticResource ToolbarPopup}">
-            <Border Style="{StaticResource PopupCard}" Padding="6">
-                <StackPanel x:Name="ScreenList" />
-            </Border>
-        </Popup>
-
-        <Popup x:Name="ImagePopup" PlacementTarget="{Binding ElementName=ImageTab}"
-               IsOpen="{Binding IsChecked, ElementName=ImageTab}" Style="{StaticResource ToolbarPopup}">
             <Border Style="{StaticResource PopupCard}">
                 <StackPanel>
+                    <StackPanel x:Name="ScreenList" Margin="0,0,0,6" />
+                    <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
                         <TextBlock Style="{StaticResource Glyph}" Text="&#xE91B;" Margin="0,0,7,0" />
                         <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Qualidade da imagem'}" Margin="0" />
@@ -132,6 +120,7 @@
                         <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Cor'}" Margin="0" />
                     </StackPanel>
                     <StackPanel x:Name="ColorList" Orientation="Horizontal" />
+                </StackPanel>
                 </StackPanel>
             </Border>
         </Popup>

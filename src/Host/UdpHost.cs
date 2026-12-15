@@ -33,9 +33,9 @@ public sealed class UdpHost : IDisposable
         new Thread(Receive) { IsBackground = true, Name = "udp-host" }.Start();
     }
 
-    public UdpSession Open(IPAddress peer, Action acked, Action keyRequested)
+    public UdpSession Open(IPAddress peer, InputInjector input, Action acked, Action keyRequested)
     {
-        var session = new UdpSession(_socket, peer, acked, keyRequested);
+        var session = new UdpSession(_socket, peer, input, acked, keyRequested);
         _session = session;
         return session;
     }
@@ -86,6 +86,8 @@ public sealed class UdpSession : IDisposable
     private readonly IPAddress _peer;
     private readonly UdpCipher _cipher;
     private readonly Action _acked, _keyRequested;
+    private readonly InputInjector _input;
+    private int _inputX, _inputY;
     private readonly byte[][] _ring = new byte[Ring][];
     private readonly BlockingCollection<(uint Id, byte[] Frame)> _queue = new(8);
     private readonly Queue<(uint Id, long At)> _outstanding = new();
@@ -101,8 +103,9 @@ public sealed class UdpSession : IDisposable
     // Verdadeiro quando o outro lado está recebendo os datagramas: só então o vídeo sai por aqui.
     public bool Active => _remote is not null && Environment.TickCount64 - Interlocked.Read(ref _lastGood) < LivenessMs;
 
-    internal UdpSession(Socket socket, IPAddress peer, Action acked, Action keyRequested)
+    internal UdpSession(Socket socket, IPAddress peer, InputInjector input, Action acked, Action keyRequested)
     {
+        _input = input;
         _socket = socket;
         _peer = peer;
         _acked = acked;
@@ -141,7 +144,7 @@ public sealed class UdpSession : IDisposable
                 if (_remote is { } remote && now - lastBeacon >= 250)
                 {
                     lastBeacon = now;
-                    Transmit(remote, UdpWire.Beacon, []);
+                    Transmit(remote, UdpWire.Beacon, [(byte)(Active ? 1 : 0)]);
                 }
                 if (!Active)
                 {
@@ -208,6 +211,26 @@ public sealed class UdpSession : IDisposable
             case UdpWire.KeyRequest:
                 _keyRequested();
                 break;
+            case UdpWire.MouseMove when length >= 4:
+                _input.MouseMove(BinaryPrimitives.ReadUInt16LittleEndian(plain), BinaryPrimitives.ReadUInt16LittleEndian(plain[2..]));
+                break;
+            case UdpWire.MouseDelta when length >= 8:
+                MoveBy(BinaryPrimitives.ReadInt32LittleEndian(plain), BinaryPrimitives.ReadInt32LittleEndian(plain[4..]));
+                break;
+        }
+    }
+
+    // O cliente manda o total acumulado do movimento: um datagrama perdido não perde movimento, o seguinte o recupera.
+    private void MoveBy(int totalX, int totalY)
+    {
+        int dx = unchecked(totalX - _inputX), dy = unchecked(totalY - _inputY);
+        (_inputX, _inputY) = (totalX, totalY);
+        while (dx != 0 || dy != 0)
+        {
+            short stepX = (short)Math.Clamp(dx, short.MinValue, short.MaxValue), stepY = (short)Math.Clamp(dy, short.MinValue, short.MaxValue);
+            _input.MouseDelta(stepX, stepY);
+            dx -= stepX;
+            dy -= stepY;
         }
     }
 
