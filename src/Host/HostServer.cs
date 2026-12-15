@@ -648,18 +648,18 @@ public sealed class HostServer : IDisposable
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr LoadCursor(IntPtr instance, int id);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetClipCursor(out WindowRect rect);
 
-    // Janela em tela cheia sem moldura com o cursor escondido ou preso: é assim que os jogos pedem só o movimento do mouse.
+    // Cursor escondido e preso, ou janela em tela cheia sem moldura com o cursor escondido ou preso: é assim que os jogos pedem só o movimento do mouse.
     private static bool GameCursor()
     {
         var info = new CursorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorInfo>() };
         if (!GetCursorInfo(ref info)) return false;
         bool hidden = (info.Flags & 1) == 0;
-        if (!hidden)
-        {
-            // Cursor visível mas preso a uma área menor que a tela: alguns jogos fazem isso em vez de esconder.
-            var all = System.Windows.Forms.SystemInformation.VirtualScreen;
-            if (!GetClipCursor(out var clip) || (clip.Right - clip.Left >= all.Width && clip.Bottom - clip.Top >= all.Height)) return false;
-        }
+        var all = System.Windows.Forms.SystemInformation.VirtualScreen;
+        bool clipped = GetClipCursor(out var clip) && (clip.Right - clip.Left < all.Width || clip.Bottom - clip.Top < all.Height);
+        // Cursor escondido e preso: o jogo pegou o mouse, mesmo em janela.
+        if (hidden && clipped) return true;
+        // Cursor visível mas preso a uma área menor que a tela: alguns jogos fazem isso em vez de esconder.
+        if (!hidden && !clipped) return false;
         var window = GetForegroundWindow();
         if (window == IntPtr.Zero || (GetWindowLong(window, -16) & 0xC00000) == 0xC00000) return false;
         var monitor = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
