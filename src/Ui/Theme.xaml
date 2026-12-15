@@ -164,14 +164,6 @@
                             <ContentPresenter />
                         </AdornerDecorator>
                     </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="WindowState" Value="Maximized">
-                            <Setter TargetName="Frame" Property="Margin" Value="{x:Static SystemParameters.WindowResizeBorderThickness}" />
-                        </Trigger>
-                        <Trigger Property="WindowStyle" Value="None">
-                            <Setter TargetName="Frame" Property="Margin" Value="0" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
