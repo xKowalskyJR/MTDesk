@@ -483,6 +483,7 @@ public sealed class HostServer : IDisposable
         long frames = 0, grabTicks = 0, blockedTicks = 0, idleSince = Stopwatch.GetTimestamp();
         // Sem isto as esperas curtas arredondam para 15 ms e o vídeo não passa de 30 quadros.
         timeBeginPeriod(1);
+        using var pause = new PrecisePause();
         try
         {
             while (!stop.IsCancellationRequested)
@@ -491,7 +492,7 @@ public sealed class HostServer : IDisposable
                 if (pacer.InFlight >= pacer.Window)
                 {
                     credits.Release();
-                    stop.WaitHandle.WaitOne(3);
+                    pause.Wait(1, stop);
                     continue;
                 }
                 blockedTicks += Stopwatch.GetTimestamp() - idleSince;
@@ -595,8 +596,7 @@ public sealed class HostServer : IDisposable
                     (frames, grabTicks, blockedTicks) = (0, 0, 0);
                     report.Restart();
                 }
-                int wait = 1000 / current.Fps - (int)clock.ElapsedMilliseconds;
-                if (wait > 0) stop.WaitHandle.WaitOne(wait);
+                pause.Wait(1000.0 / current.Fps - clock.Elapsed.TotalMilliseconds, stop);
                 idleSince = Stopwatch.GetTimestamp();
             }
         }
