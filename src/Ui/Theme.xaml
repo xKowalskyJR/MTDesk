@@ -8,8 +8,8 @@
     <SolidColorBrush x:Key="Border" Color="#2C3140" />
     <SolidColorBrush x:Key="Text" Color="#E8EAF0" />
     <SolidColorBrush x:Key="Muted" Color="#8B92A5" />
-    <SolidColorBrush x:Key="Accent" Color="#3B76F6" />
-    <SolidColorBrush x:Key="AccentHover" Color="#5B8EFF" />
+    <SolidColorBrush x:Key="Accent" Color="#8B5CF6" />
+    <SolidColorBrush x:Key="AccentHover" Color="#A78BFA" />
 
     <Style x:Key="Glyph" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
@@ -96,7 +96,7 @@
         <StackPanel Orientation="Horizontal">
             <Button x:Name="Minimize" Style="{StaticResource CaptionButton}" Content="&#xE921;" ToolTip="{ui:Tr 'Minimizar'}"
                     Command="{x:Static SystemCommands.MinimizeWindowCommand}" />
-            <Button x:Name="Maximize" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="Maximizar"
+            <Button x:Name="Maximize" Style="{StaticResource CaptionButton}" Content="&#xE922;" ToolTip="{ui:Tr 'Maximizar'}"
                     Command="{x:Static SystemCommands.MaximizeWindowCommand}" />
             <Button Style="{StaticResource CaptionButton}" Content="&#xE8BB;" ToolTip="{ui:Tr 'Fechar'}" Tag="#C42B1C"
                     Command="{x:Static SystemCommands.CloseWindowCommand}" />
@@ -104,7 +104,7 @@
         <ControlTemplate.Triggers>
             <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
                 <Setter TargetName="Maximize" Property="Content" Value="&#xE923;" />
-                <Setter TargetName="Maximize" Property="ToolTip" Value="Restaurar" />
+                <Setter TargetName="Maximize" Property="ToolTip" Value="{ui:Tr 'Restaurar'}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding ResizeMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="CanMinimize">
                 <Setter TargetName="Maximize" Property="Visibility" Value="Collapsed" />
@@ -401,6 +401,28 @@
         <Setter Property="Padding" Value="14" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource Text}" />
         <Setter Property="TextElement.FontSize" Value="13" />
+        <Setter Property="RenderTransformOrigin" Value="0.5,0" />
+        <Setter Property="Opacity" Value="0" />
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <TranslateTransform Y="-8" />
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <EventTrigger RoutedEvent="Loaded">
+                <BeginStoryboard>
+                    <Storyboard>
+                        <DoubleAnimation Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.16" />
+                        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0"
+                                         Duration="0:0:0.2">
+                            <DoubleAnimation.EasingFunction>
+                                <CubicEase EasingMode="EaseOut" />
+                            </DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                    </Storyboard>
+                </BeginStoryboard>
+            </EventTrigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Linha de menu: ícone, texto e marca de selecionado. -->

@@ -225,6 +225,7 @@ public sealed class UdpSession : IDisposable
     {
         int dx = unchecked(totalX - _inputX), dy = unchecked(totalY - _inputY);
         (_inputX, _inputY) = (totalX, totalY);
+        if (Math.Abs(dx) > 8192 || Math.Abs(dy) > 8192) return; // salto absurdo: só ressincroniza
         while (dx != 0 || dy != 0)
         {
             short stepX = (short)Math.Clamp(dx, short.MinValue, short.MaxValue), stepY = (short)Math.Clamp(dy, short.MinValue, short.MaxValue);

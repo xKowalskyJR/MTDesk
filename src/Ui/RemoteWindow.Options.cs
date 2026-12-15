@@ -58,6 +58,22 @@ public partial class RemoteWindow
             SetFullScreen(FullScreenCheck.IsChecked == true);
         };
         ExitFullScreen.Click += (_, _) => SetFullScreen(false);
+        ViewOnlyCheck.Click += (_, _) =>
+        {
+            if (_connection is { } link) link.InputBlocked = ViewOnlyCheck.IsChecked == true;
+            if (ViewOnlyCheck.IsChecked == true) ReleaseAll();
+        };
+        Shortcut(AltTabButton, 0x12, 0x09);
+        Shortcut(WinButton, 0x5B);
+        Shortcut(TaskManagerButton, 0x11, 0x10, 0x1B);
+        Shortcut(DesktopButton, 0x5B, 0x44);
+        Shortcut(CloseWindowButton, 0x12, 0x73);
+        RestartVideoButton.Click += (_, _) =>
+        {
+            RestartVideoButton.IsChecked = false;
+            OptionsTab.IsChecked = false;
+            _connection?.Send(Msg.KeyRequest);
+        };
         PreviewMouseMove += (_, e) =>
         {
             if (!FullScreen) return;
@@ -72,6 +88,31 @@ public partial class RemoteWindow
         InitializeVideo();
         ShowFeatures(HostFeatures.None);
     }
+
+    // Aperta as teclas na ordem e solta ao contrário, como um atalho de verdade.
+    private void Shortcut(System.Windows.Controls.Primitives.ToggleButton button, params ushort[] keys)
+    {
+        button.Click += async (_, _) =>
+        {
+            button.IsChecked = false;
+            OptionsTab.IsChecked = false;
+            foreach (var vk in keys) SendKey(Described(vk), true);
+            await Task.Delay(60);
+            foreach (var vk in keys.Reverse()) SendKey(Described(vk), false);
+        };
+    }
+
+    private static (ushort Vk, ushort Scan, bool Extended) Described(ushort vk) => vk switch
+    {
+        0x12 => (vk, 0x38, false),
+        0x09 => (vk, 0x0F, false),
+        0x5B => (vk, 0x5B, true),
+        0x11 => (vk, 0x1D, false),
+        0x10 => (vk, 0x2A, false),
+        0x1B => (vk, 0x01, false),
+        0x44 => (vk, 0x20, false),
+        _ => (vk, 0x3E, false),
+    };
 
     private void ListenOptions(Client.RemoteConnection connection)
     {

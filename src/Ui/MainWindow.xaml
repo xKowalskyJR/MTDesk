@@ -17,7 +17,7 @@
             </StackPanel>
 
             <!-- O cartão inteiro é o botão: mostra a versão e, ao clicar, vira a barra de progresso. -->
-            <Button x:Name="UpdateButton" DockPanel.Dock="Bottom" Cursor="Hand" Focusable="False" Height="48" Padding="14,0"
+            <Button x:Name="UpdateButton" DockPanel.Dock="Bottom" Cursor="Hand" Focusable="False" MinHeight="48" Padding="14,6"
                     ToolTip="{ui:Tr 'Procurar atualizações'}">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
@@ -38,7 +38,7 @@
                         <TextBlock x:Name="VersionText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
                     <StackPanel x:Name="CheckingPanel" Visibility="Collapsed" VerticalAlignment="Center">
-                        <TextBlock x:Name="UpdateStatus" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+                        <TextBlock x:Name="UpdateStatus" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" TextWrapping="Wrap" />
                         <ProgressBar x:Name="UpdateBar" IsIndeterminate="True" Height="4" Maximum="100" />
                     </StackPanel>
                 </Grid>
@@ -70,7 +70,7 @@
                         </Button>
                         <StackPanel>
                             <TextBlock Style="{StaticResource PageTitle}" Text="{ui:Tr 'Computadores'}" />
-                            <TextBlock x:Name="Hint" Foreground="{DynamicResource Muted}" />
+                            <TextBlock x:Name="Hint" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
                         </StackPanel>
                     </DockPanel>
                     <Grid>
@@ -90,59 +90,57 @@
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="300" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button Style="{StaticResource PreviewButton}" Tag="connect" Height="170">
+                                    <DockPanel>
+                                        <DockPanel DockPanel.Dock="Top" Margin="16,12,10,10" LastChildFill="False">
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="8,5" Margin="0" Tag="menu"
+                                                    ToolTip="{ui:Tr 'Mais opções'}">
+                                                <TextBlock Style="{StaticResource Glyph}" Text="&#xE712;" />
+                                            </Button>
+                                            <Border DockPanel.Dock="Left" Background="{DynamicResource Surface}" CornerRadius="11"
+                                                    Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <Ellipse Width="8" Height="8" Fill="{Binding Color}" />
+                                                    <TextBlock Text="{Binding StatusText}" FontSize="12" Margin="7,0,0,0" />
+                                                </StackPanel>
+                                            </Border>
+                                            <StackPanel DockPanel.Dock="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Name}" />
+                                                <TextBlock Text="{Binding Address}" FontSize="12" Foreground="{DynamicResource Muted}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="8,6">
+                                            <DockPanel LastChildFill="False">
+                                                <Button DockPanel.Dock="Left" Style="{StaticResource BarButton}" Padding="12,7" Tag="files">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE898;" Margin="0,0,9,0" />
+                                                        <TextBlock Text="{ui:Tr 'Transferir arquivos'}" FontSize="13" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="12,7" Tag="connect">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" Margin="0,0,9,0" Foreground="{DynamicResource Accent}" />
+                                                        <TextBlock Text="{ui:Tr 'Conectar'}" FontSize="13" FontWeight="SemiBold" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </DockPanel>
+                                        </Border>
+                                        <Button Style="{StaticResource PreviewButton}" Tag="connect" Height="150">
                                             <Grid>
                                                 <Border>
                                                     <Border.Background>
                                                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                                            <GradientStop Color="#1D2B4F" Offset="0" />
-                                                            <GradientStop Color="#2E5BC0" Offset="1" />
+                                                            <GradientStop Color="#241A4A" Offset="0" />
+                                                            <GradientStop Color="#6D4AD8" Offset="1" />
                                                         </LinearGradientBrush>
                                                     </Border.Background>
-                                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="44"
+                                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="48"
                                                                Foreground="#66FFFFFF" />
                                                 </Border>
                                                 <Image Source="{Binding Preview}" Stretch="UniformToFill" />
-                                                <Border VerticalAlignment="Bottom" Background="#B0000000" Padding="0,9">
-                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                        <TextBlock Text="{ui:Tr 'Conectar área de trabalho'}" Foreground="White"
-                                                                   FontWeight="SemiBold" />
-                                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE72A;" Foreground="White"
-                                                                   Margin="10,1,0,0" />
-                                                    </StackPanel>
-                                                </Border>
                                             </Grid>
                                         </Button>
-                                        <DockPanel Grid.Column="1" Margin="18,14,10,12">
-                                            <DockPanel DockPanel.Dock="Top" LastChildFill="False">
-                                                <Button DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="7,4" Margin="0" Tag="menu">
-                                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE712;" />
-                                                </Button>
-                                                <Border DockPanel.Dock="Left" Background="{DynamicResource Surface}" CornerRadius="10"
-                                                        Padding="9,3" Margin="0,0,10,0" VerticalAlignment="Center">
-                                                    <StackPanel Orientation="Horizontal">
-                                                        <Ellipse Width="7" Height="7" Fill="{Binding Color}" />
-                                                        <TextBlock Text="{Binding StatusText}" FontSize="11" Margin="6,0,0,0" />
-                                                    </StackPanel>
-                                                </Border>
-                                            </DockPanel>
-                                            <Button DockPanel.Dock="Bottom" Style="{StaticResource BarButton}" HorizontalAlignment="Left" Margin="-6,0,0,0" Tag="files">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE898;" Margin="0,0,8,0" />
-                                                    <TextBlock Text="{ui:Tr 'Transferir arquivos'}" FontSize="12" />
-                                                </StackPanel>
-                                            </Button>
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Address}" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" />
-                                            </StackPanel>
-                                        </DockPanel>
-                                    </Grid>
+                                    </DockPanel>
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
@@ -183,7 +181,7 @@
                                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE774;" Foreground="{DynamicResource Accent}" Margin="0,0,8,0" />
                                             <TextBlock Text="{ui:Tr 'Endereço'}" FontWeight="SemiBold" />
                                         </StackPanel>
-                                        <TextBlock x:Name="AddressText" Text="-" FontSize="26" FontWeight="Bold" />
+                                        <TextBlock x:Name="AddressText" Text="-" FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock x:Name="NetworkText" Style="{StaticResource Caption}" Margin="0,4,0,0" TextWrapping="Wrap" />
                                         <TextBlock x:Name="PortText" Style="{StaticResource Caption}" Margin="0,0,0,12" />
                                         <StackPanel Orientation="Horizontal">
@@ -203,7 +201,7 @@
                                         </StackPanel>
                                         <TextBlock x:Name="PasswordCaption" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                         <PasswordBox x:Name="PasswordInput" />
-                                        <Button x:Name="GenerateButton" Content="{ui:Tr 'Gerar senha forte e copiar'}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+                                        <Button x:Name="GenerateButton" HorizontalAlignment="Left" Margin="0,12,0,0"><TextBlock Text="{ui:Tr 'Gerar senha forte e copiar'}" TextWrapping="Wrap" /></Button>
                                     </StackPanel>
                                 </Border>
                             </Grid>

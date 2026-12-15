@@ -79,7 +79,10 @@ public partial class MainWindow : Window
         FolderResetButton.Click += (_, _) => SetReceiveFolder("");
         UpdateButton.Click += async (_, _) => await CheckForUpdatesAsync(manual: true);
 
-        _networkTimer.Tick += async (_, _) => await RefreshNetworkAsync();
+        _networkTimer.Tick += async (_, _) =>
+        {
+            if (IsVisible && WindowState != WindowState.Minimized) await RefreshNetworkAsync();
+        };
         ContentRendered += OnShown;
         Closed += (_, _) =>
         {

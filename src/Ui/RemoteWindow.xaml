@@ -184,6 +184,36 @@
                             <TextBlock Text="{ui:Tr 'Tela cheia'}" />
                         </StackPanel>
                     </CheckBox>
+                    <CheckBox x:Name="ViewOnlyCheck" Style="{StaticResource MenuToggle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7B3;" Margin="0,0,10,0" />
+                            <TextBlock Text="{ui:Tr 'Somente visualização'}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Border Style="{StaticResource Divider}" Margin="6,6" />
+                    <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Atalhos no outro computador'}" Margin="10,2,10,4" />
+                    <ToggleButton x:Name="AltTabButton" Template="{StaticResource MenuRow}" Cursor="Hand" Focusable="False" Foreground="{DynamicResource Text}">
+                        <TextBlock Text="Alt + Tab" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="WinButton" Template="{StaticResource MenuRow}" Cursor="Hand" Focusable="False" Foreground="{DynamicResource Text}">
+                        <TextBlock Text="{ui:Tr 'Tecla Windows'}" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="TaskManagerButton" Template="{StaticResource MenuRow}" Cursor="Hand" Focusable="False" Foreground="{DynamicResource Text}">
+                        <TextBlock Text="Ctrl + Shift + Esc" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="DesktopButton" Template="{StaticResource MenuRow}" Cursor="Hand" Focusable="False" Foreground="{DynamicResource Text}">
+                        <TextBlock Text="{ui:Tr 'Mostrar a área de trabalho (Win + D)'}" />
+                    </ToggleButton>
+                    <ToggleButton x:Name="CloseWindowButton" Template="{StaticResource MenuRow}" Cursor="Hand" Focusable="False" Foreground="{DynamicResource Text}">
+                        <TextBlock Text="{ui:Tr 'Fechar a janela (Alt + F4)'}" />
+                    </ToggleButton>
+                    <Border Style="{StaticResource Divider}" Margin="6,6" />
+                    <ToggleButton x:Name="RestartVideoButton" Template="{StaticResource MenuRow}" Cursor="Hand" Focusable="False" Foreground="{DynamicResource Text}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE72C;" Margin="0,0,10,0" />
+                            <TextBlock Text="{ui:Tr 'Reiniciar o vídeo'}" />
+                        </StackPanel>
+                    </ToggleButton>
                 </StackPanel>
             </Border>
         </Popup>
@@ -221,7 +251,7 @@
             </StackPanel>
             <Border x:Name="Banner" Style="{StaticResource Card}" Padding="14,8" HorizontalAlignment="Center"
                     VerticalAlignment="Top" Margin="0,14,0,0" Visibility="Collapsed" IsHitTestVisible="False">
-                <TextBlock x:Name="BannerText" />
+                <TextBlock x:Name="BannerText" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center" />
             </Border>
             <Border x:Name="Transfer" Style="{StaticResource Card}" Width="340" HorizontalAlignment="Right"
                     VerticalAlignment="Bottom" Margin="0,0,18,18" Visibility="Collapsed">

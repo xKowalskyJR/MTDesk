@@ -23,11 +23,11 @@ public partial class Dialog : Window
     }
 
     public static void Info(Window? owner, string heading, string message) =>
-        new Dialog(owner, "", "#3B76F6", heading, message, "OK", null).ShowDialog();
+        new Dialog(owner, "", "#8B5CF6", heading, message, "OK", null).ShowDialog();
 
     public static void Warn(Window? owner, string heading, string message) =>
         new Dialog(owner, "", "#D9822B", heading, message, "OK", null).ShowDialog();
 
     public static bool Confirm(Window? owner, string heading, string message, string yes, string no) =>
-        new Dialog(owner, "", "#3B76F6", heading, message, yes, no).ShowDialog() == true;
+        new Dialog(owner, "", "#8B5CF6", heading, message, yes, no).ShowDialog() == true;
 }

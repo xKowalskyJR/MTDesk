@@ -34,8 +34,8 @@ public static class Appearance
         ("Border", "#2C2F36", "#D8DCE4"),
         ("Text", "#E8EAF0", "#1B1E25"),
         ("Muted", "#8D93A1", "#626979"),
-        ("Accent", "#3B76F6", "#2F6BEB"),
-        ("AccentHover", "#5B8EFF", "#4A80F0"),
+        ("Accent", "#8B5CF6", "#7C3AED"),
+        ("AccentHover", "#A78BFA", "#8B5CF6"),
     ];
 
     public static void Apply(bool light)

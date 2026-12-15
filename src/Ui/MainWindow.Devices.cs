@@ -86,7 +86,10 @@ public partial class MainWindow
             if (e.Key == Key.Enter) await ConnectAsync();
             else if (e.Key == Key.Delete) RemoveDevice();
         };
-        _deviceTimer.Tick += (_, _) => CheckDevices();
+        _deviceTimer.Tick += (_, _) =>
+        {
+            if (IsVisible && WindowState != WindowState.Minimized) CheckDevices();
+        };
     }
 
     // Os botões de dentro do cartão: conectar, transferir arquivos e o menu.

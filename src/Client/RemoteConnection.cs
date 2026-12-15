@@ -150,9 +150,13 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         }, null, 1000, 1000);
     }
 
+    // Somente visualização: nada do teclado nem do mouse vai para o outro PC.
+    public volatile bool InputBlocked;
+
     public void Send(Msg type, byte[]? payload = null)
     {
         if (_disposed) return;
+        if (InputBlocked && type is Msg.MouseMove or Msg.MouseButton or Msg.MouseWheel or Msg.Key or Msg.MouseDelta) return;
         if (type == Msg.FrameAck && UdpVideoClient.Delivering && _udp is { } udp)
         {
             udp.AckCurrent();
