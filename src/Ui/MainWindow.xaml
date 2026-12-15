@@ -217,6 +217,29 @@
                             </DockPanel>
                         </Border>
 
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <TextBox x:Name="PortInput" DockPanel.Dock="Right" Width="80" MaxLength="5" VerticalAlignment="Center" />
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="{ui:Tr 'Porta de acesso'}" />
+                                    <TextBlock Style="{StaticResource RowText}"
+                                               Text="{ui:Tr 'Vale na próxima vez que o acesso for permitido. Quem conecta precisa usar a mesma.'}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource Row}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="FolderButton" Content="{ui:Tr 'Escolher'}" Margin="0,0,6,0" />
+                                    <Button x:Name="FolderResetButton" Content="{ui:Tr 'Padrão'}" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource RowTitle}" Text="{ui:Tr 'Pasta dos arquivos recebidos'}" />
+                                    <TextBlock x:Name="FolderText" Style="{StaticResource RowText}" TextTrimming="CharacterEllipsis" MaxWidth="420" HorizontalAlignment="Left" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
                         <TextBlock Style="{StaticResource Section}" Text="{ui:Tr 'Programa'}" />
                         <Border Style="{StaticResource Row}">
                             <DockPanel>

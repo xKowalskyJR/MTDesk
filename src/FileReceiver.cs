@@ -26,8 +26,14 @@ public sealed class FileReceiver : IDisposable
     private long _expected;
     private string? _error;
 
-    public FileReceiver(string? destination = null) =>
-        _destination = destination ?? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+    public FileReceiver(string? destination = null)
+    {
+        _destination = string.IsNullOrWhiteSpace(destination)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory)
+            : destination;
+        try { Directory.CreateDirectory(_destination); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { }
+    }
 
     public void NewBatch() => _folders.Clear();
 

@@ -133,7 +133,8 @@ public partial class MainWindow
         if (row.Checking) return;
         row.Checking = true;
         var address = row.Device.Address;
-        var status = await Task.Run(() => DeviceProbe.CheckAsync(address, Protocol.DefaultPort));
+        int port = row.Device.Port;
+        var status = await Task.Run(() => DeviceProbe.CheckAsync(address, port));
         row.Checking = false;
         if (row.Device.Address == address) row.Status = status;
     }
@@ -213,8 +214,13 @@ public partial class MainWindow
         Hint.Text = Loc.F("Conectando em {0}...", row.Name);
         try
         {
-            var connection = await RemoteConnection.ConnectAsync(row.Device.Address, Protocol.DefaultPort, password);
-            var remote = new RemoteWindow(connection, row.Name) { PreviewKey = row.Address, SendWhenReady = sendFiles };
+            var connection = await RemoteConnection.ConnectAsync(row.Device.Address, row.Device.Port, password);
+            var remote = new RemoteWindow(connection, row.Name)
+            {
+                PreviewKey = row.Address,
+                SendWhenReady = sendFiles,
+                ReceiveFolder = _settings.ReceiveFolder,
+            };
             remote.Closed += (_, _) => row.ReloadPreview();
             OpenRemote(remote);
         }

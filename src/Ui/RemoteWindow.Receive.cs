@@ -43,8 +43,11 @@ public partial class RemoteWindow
         ReleaseAll();
         var file = name.Split('/')[0];
         string what = count == 1 ? $"\"{file}\" ({Size(total)})" : Loc.F("\"{0}\" e outros ({1} arquivos, {2})", file, count, Size(total));
+        string where = string.IsNullOrWhiteSpace(ReceiveFolder)
+            ? Loc.T("na área de trabalho deste computador")
+            : Loc.F("em {0}", ReceiveFolder);
         bool accept = Dialog.Confirm(this, Loc.T("Receber arquivo?"),
-            Loc.F("{0} do computador remoto. Salvar na área de trabalho deste computador?", what), Loc.T("Receber"), Loc.T("Recusar"));
+            Loc.F("{0} do computador remoto. Salvar {1}?", what, where), Loc.T("Receber"), Loc.T("Recusar"));
         if (accept)
         {
             lock (_receiving)

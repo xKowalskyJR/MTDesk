@@ -11,6 +11,8 @@
         <TextBox x:Name="AddressInput" />
         <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Senha'}" Margin="0,12,0,5" />
         <PasswordBox x:Name="PasswordInput" />
+        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Porta'}" Margin="0,12,0,5" />
+        <TextBox x:Name="PortInput" Width="90" HorizontalAlignment="Left" MaxLength="5" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
             <Button Content="{ui:Tr 'Cancelar'}" IsCancel="True" Margin="0,0,8,0" />
             <Button x:Name="SaveButton" Content="{ui:Tr 'Salvar'}" IsDefault="True" Style="{StaticResource Primary}" />

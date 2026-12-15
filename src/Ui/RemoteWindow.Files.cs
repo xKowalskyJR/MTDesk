@@ -22,6 +22,7 @@ public partial class RemoteWindow
         _sender = new FileSender(_connection);
         InitializeReceiving();
         FilesButton.Click += (_, _) => PickFiles();
+        ShotButton.Click += (_, _) => SaveScreenshot();
         CancelTransfer.Click += (_, _) =>
         {
             if (_receiver is not null) StopReceiving(Loc.T("Recebimento cancelado"));
@@ -38,6 +39,27 @@ public partial class RemoteWindow
     {
         var dialog = new OpenFileDialog { Multiselect = true, Title = Loc.T("Enviar para o computador remoto") };
         if (dialog.ShowDialog(this) == true) SendFiles(dialog.FileNames);
+    }
+
+    // A imagem inteira da tela remota, como está agora, em Imagens\MTDesk.
+    private void SaveScreenshot()
+    {
+        if (_canvas is null) return;
+        try
+        {
+            var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "MTDesk");
+            Directory.CreateDirectory(folder);
+            var path = System.IO.Path.Combine(folder, $"{DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(_canvas.Clone()));
+            using (var file = File.Create(path)) encoder.Save(file);
+            ShowTransfer(Loc.F("Captura salva em {0}", path), 100, "");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            ShowTransfer(Loc.F("Não foi possível salvar a captura: {0}", e.Message), 0, "");
+        }
+        HideTransferLater();
     }
 
     private void ReadDrop(IntPtr drop)

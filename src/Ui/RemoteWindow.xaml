@@ -61,6 +61,12 @@
                             <Ellipse x:Name="PrivacyDot" Width="8" Height="8" Fill="Gray" Margin="7,1,0,0" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="ShotButton" ToolTip="{ui:Tr 'Salva uma imagem da tela remota na pasta Imagens.'}" Style="{StaticResource BarButton}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" Margin="0,0,7,0" />
+                            <TextBlock Text="{ui:Tr 'Captura'}" Tag="label" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="FilesButton" Style="{StaticResource BarButton}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE898;" Margin="0,0,7,0" />

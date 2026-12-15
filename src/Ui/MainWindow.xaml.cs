@@ -69,6 +69,11 @@ public partial class MainWindow : Window
         StartupCheck.Click += async (_, _) => await OnStartupChangedAsync();
         CopyButton.Click += (_, _) => CopyAddress();
         GenerateButton.Click += async (_, _) => await GeneratePasswordAsync();
+        PortInput.Text = _settings.Port.ToString();
+        PortInput.LostFocus += (_, _) => ApplyPort();
+        ShowReceiveFolder();
+        FolderButton.Click += (_, _) => ChooseReceiveFolder();
+        FolderResetButton.Click += (_, _) => SetReceiveFolder("");
         UpdateButton.Click += async (_, _) => await CheckForUpdatesAsync(manual: true);
 
         _networkTimer.Tick += async (_, _) => await RefreshNetworkAsync();
@@ -216,6 +221,33 @@ public partial class MainWindow : Window
         NetworkText.Text = Loc.F(address is null ? "{0}: rede não encontrada" : "Endereço deste computador na rede {0}", Network.Name(mode));
         AddressText.Text = address?.ToString() ?? "-";
         CopyButton.IsEnabled = address is not null;
+    }
+
+    private void ApplyPort()
+    {
+        if (int.TryParse(PortInput.Text, out int port) && port is >= 1 and <= 65535) _settings.Port = port;
+        else Warn(Loc.T("Use um número de 1 a 65535 na porta."));
+        PortInput.Text = _settings.Port.ToString();
+        SaveSettings();
+    }
+
+    private void ShowReceiveFolder() => FolderText.Text = _settings.ReceiveFolder.Length > 0
+        ? _settings.ReceiveFolder
+        : Loc.T("Área de trabalho");
+
+    private void ChooseReceiveFolder()
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("Pasta dos arquivos recebidos") };
+        if (_settings.ReceiveFolder.Length > 0) dialog.InitialDirectory = _settings.ReceiveFolder;
+        if (dialog.ShowDialog(this) == true) SetReceiveFolder(dialog.FolderName);
+    }
+
+    private void SetReceiveFolder(string folder)
+    {
+        _settings.ReceiveFolder = folder;
+        if (_server is not null) _server.FilesFolder = folder;
+        ShowReceiveFolder();
+        SaveSettings();
     }
 
     // Letras e números sem os que se confundem (0/O, 1/l/I), para dar para digitar no outro PC.
@@ -401,8 +433,9 @@ public partial class MainWindow : Window
         Log.Step("permitindo acesso");
         try
         {
-            var server = await Task.Run(() => new HostServer(Protocol.DefaultPort, password,
-                (local, remote) => Network.IsAllowed(mode, custom, local, remote)));
+            var server = await Task.Run(() => new HostServer(_settings.Port, password,
+                (local, remote) => Network.IsAllowed(mode, custom, local, remote))
+            { FilesFolder = _settings.ReceiveFolder });
             server.Log += text => Dispatcher.BeginInvoke(() => AddLog(text));
             server.SessionStarted += address => Dispatcher.BeginInvoke(() =>
             {
