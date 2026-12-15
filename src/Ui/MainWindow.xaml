@@ -12,9 +12,7 @@
 
         <DockPanel Margin="14,18,12,14">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,24">
-                <Border Width="36" Height="36" CornerRadius="10" Background="{DynamicResource Accent}">
-                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" FontSize="18" Foreground="White" />
-                </Border>
+                <Image Source="pack://application:,,,/assets/logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="MTDesk" FontSize="20" FontWeight="Bold" Margin="11,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
 

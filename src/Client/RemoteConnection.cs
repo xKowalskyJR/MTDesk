@@ -17,6 +17,18 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
     private readonly CancellationTokenSource _closed = new();
     private System.Threading.Timer? _ping;
     private volatile bool _disposed;
+    private bool _started;
+    private long _received, _sent, _pingAt;
+    private readonly DateTime _startedAt = DateTime.Now;
+
+    // Medidas para o menu de diagnóstico.
+    public event Action<double>? LatencyMeasured;
+    public long BytesReceived => Interlocked.Read(ref _received);
+    public long BytesSent => Interlocked.Read(ref _sent);
+    public TimeSpan Elapsed => DateTime.Now - _startedAt;
+    public string Security => $"{_stream.SslProtocol}, {_stream.NegotiatedCipherSuite}";
+    public string RemoteEndpoint => _client.Client.RemoteEndPoint?.ToString() ?? "";
+    public string LocalEndpoint => _client.Client.LocalEndPoint?.ToString() ?? "";
 
     public event Action<byte[]>? FrameReceived;
     public event Action<string>? StatusReceived;
@@ -116,9 +128,14 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
 
     public void Start()
     {
+        _started = true;
         new Thread(ReadLoop) { IsBackground = true, Name = "receive" }.Start();
         new Thread(WriteLoop) { IsBackground = true, Name = "send" }.Start();
-        _ping = new System.Threading.Timer(_ => Send(Msg.Ping), null, 2000, 2000);
+        _ping = new System.Threading.Timer(_ =>
+        {
+            Interlocked.Exchange(ref _pingAt, System.Diagnostics.Stopwatch.GetTimestamp());
+            Send(Msg.Ping);
+        }, null, 1000, 1000);
     }
 
     public void Send(Msg type, byte[]? payload = null)
@@ -143,7 +160,13 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
             while (!_disposed)
             {
                 var (type, payload) = Protocol.Read(_stream, Protocol.MaxFrameMessage);
-                if (type == Msg.Frame) FrameReceived?.Invoke(payload);
+                Interlocked.Add(ref _received, payload.Length + 5);
+                if (type == Msg.Pong)
+                {
+                    long sent = Interlocked.Exchange(ref _pingAt, 0);
+                    if (sent != 0) LatencyMeasured?.Invoke(System.Diagnostics.Stopwatch.GetElapsedTime(sent).TotalMilliseconds);
+                }
+                else if (type == Msg.Frame) FrameReceived?.Invoke(payload);
                 else if (type == Msg.Status) StatusReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Screens) ScreensReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Sound) SoundReceived?.Invoke(payload);
@@ -196,6 +219,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
     private void Write(Msg type, byte[] payload)
     {
         Protocol.Write(_stream, type, payload);
+        Interlocked.Add(ref _sent, payload.Length + 5);
         if (type == Msg.FileChunk) _bulk.Release();
     }
 
@@ -206,5 +230,6 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         _disposed = true;
         _ping?.Dispose();
         _outgoing.CompleteAdding();
+        if (!_started) _client.Close(); // sem as threads, ninguém mais fecharia o socket
     }
 }

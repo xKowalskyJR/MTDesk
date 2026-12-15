@@ -10,7 +10,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);WFO0003;WFAC010</NoWarn>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -27,6 +27,10 @@
     <UpdateRepository>xKowalskyJR/MTDesk</UpdateRepository>
     <UpdatePublicKey>MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE97mz/oSK7WFdNORDCsmmyOMpwT6g/Jmwqvw/ME/gS2T684ImtsjjlYoMf7QdogYlvuOMLU9i7NT8PSbFvj/n0w==</UpdatePublicKey>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="assets\logo.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <Using Remove="System.Drawing" />

@@ -54,6 +54,13 @@
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="8" Margin="7,2,0,0" />
                         </StackPanel>
                     </ToggleButton>
+                    <ToggleButton x:Name="DiagTab" ToolTip="{ui:Tr 'Diagnóstico'}" Style="{StaticResource ToolbarTab}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE9D9;" Margin="0,0,7,0" />
+                            <TextBlock Text="{ui:Tr 'Diagnóstico'}" Tag="label" />
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="8" Margin="7,2,0,0" />
+                        </StackPanel>
+                    </ToggleButton>
                     <Button x:Name="PrivacyButton" Style="{StaticResource BarButton}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xED1A;" Margin="0,0,7,0" />
@@ -112,6 +119,31 @@
             </Border>
         </Popup>
 
+        <Popup x:Name="DiagPopup" PlacementTarget="{Binding ElementName=DiagTab}"
+               IsOpen="{Binding IsChecked, ElementName=DiagTab}" Style="{StaticResource ToolbarPopup}">
+            <Border Style="{StaticResource PopupCard}" Padding="6">
+                <StackPanel Width="340">
+                    <CheckBox x:Name="OverlayCheck" Style="{StaticResource MenuToggle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7B3;" Margin="0,0,10,0" />
+                            <TextBlock Text="{ui:Tr 'Mostrar na tela (latência e FPS)'}" />
+                        </StackPanel>
+                    </CheckBox>
+                    <Border Style="{StaticResource Divider}" Margin="6,6" />
+                    <DockPanel Margin="10,2,10,4">
+                        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Latência (últimos 60 segundos)'}" Margin="0" />
+                        <TextBlock x:Name="LatencyScale" Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0" />
+                    </DockPanel>
+                    <Border Margin="10,0" Height="50" CornerRadius="6" Background="{DynamicResource Background}" ClipToBounds="True">
+                        <Canvas Width="300" Height="50" HorizontalAlignment="Center">
+                            <Polyline x:Name="LatencyLine" Stroke="{DynamicResource Accent}" StrokeThickness="1.6" StrokeLineJoin="Round" />
+                        </Canvas>
+                    </Border>
+                    <StackPanel x:Name="DiagList" Margin="10,8,10,8" />
+                </StackPanel>
+            </Border>
+        </Popup>
+
         <Popup x:Name="OptionsPopup" PlacementTarget="{Binding ElementName=OptionsTab}"
                IsOpen="{Binding IsChecked, ElementName=OptionsTab}" Style="{StaticResource ToolbarPopup}">
             <Border Style="{StaticResource PopupCard}" Padding="6">
@@ -150,6 +182,10 @@
                 <Image x:Name="Screen" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                        RenderOptions.BitmapScalingMode="LowQuality" />
             </ScrollViewer>
+            <Border x:Name="Overlay" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Padding="11,8" CornerRadius="8"
+                    Background="#B0000000" IsHitTestVisible="False" Visibility="Collapsed">
+                <TextBlock x:Name="OverlayText" FontFamily="Consolas" FontSize="13" Foreground="#E6E8EE" LineHeight="18" LineStackingStrategy="BlockLineHeight" />
+            </Border>
             <StackPanel x:Name="Waiting" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
                 <Ellipse Width="48" Height="48" Stroke="#3A3F4B" StrokeThickness="4" Margin="0,0,0,0" />
                 <Ellipse x:Name="Spinner" Width="48" Height="48" Margin="0,-48,0,0" Stroke="{DynamicResource Accent}" StrokeThickness="4"

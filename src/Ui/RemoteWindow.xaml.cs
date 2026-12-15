@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -33,12 +34,15 @@ public partial class RemoteWindow : Window
 
     public RemoteWindow(Task<RemoteConnection> pending, string name)
     {
+        // Fechada antes de a conexão terminar (ou de ligar a ela): quando chegar, é descartada.
+        Closed += (_, _) => _ = pending.ContinueWith(t => t.Result.Dispose(), TaskContinuationOptions.OnlyOnRanToCompletion);
         _title = $"MTDesk - {name}";
         InitializeComponent();
         Title = _title;
         DeviceName.Text = name;
         InitializeOptions();
         InitializeFiles();
+        InitializeDiagnostics();
         Loaded += async (_, _) => await AttachAsync(pending);
 
         // A área de rolagem marca os eventos como tratados, por isso o "true".
@@ -59,7 +63,7 @@ public partial class RemoteWindow : Window
             ApplyFit();
             ComponentDispatcher.ThreadPreprocessMessage += OnKeyboard;
         };
-        SizeChanged += (_, e) => ShowLabels(e.NewSize.Width >= 1120);
+        SizeChanged += (_, e) => ShowLabels(e.NewSize.Width >= 1320);
         Deactivated += (_, _) => ReleaseAll();
         Closed += (_, _) =>
         {
@@ -107,12 +111,19 @@ public partial class RemoteWindow : Window
         });
         ListenOptions(connection);
         ListenReceiving(connection);
+        ListenDiagnostics(connection);
         connection.Start();
     }
 
     // Em janela estreita ou com a ampliação do Windows alta, a barra fica só com os ícones.
     private void ShowLabels(bool show)
     {
+        // Sem os nomes, os botões ficam mais juntos para caber tudo na janela estreita.
+        foreach (var button in Tools.Children.OfType<System.Windows.Controls.Control>())
+        {
+            button.Padding = show ? new Thickness(11, 6, 11, 6) : new Thickness(5, 6, 5, 6);
+            button.Margin = show ? new Thickness(2, 0, 2, 0) : new Thickness(0);
+        }
         void Walk(DependencyObject parent)
         {
             foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<FrameworkElement>())
@@ -129,6 +140,7 @@ public partial class RemoteWindow : Window
     {
         Size size;
         (Int32Rect Area, byte[] Pixels)[] pieces;
+        long started = Stopwatch.GetTimestamp();
         try { (size, pieces) = Decode(data); }
         catch (Exception e) when (e is AggregateException or IOException or NotSupportedException or ArgumentException)
         {
@@ -136,6 +148,7 @@ public partial class RemoteWindow : Window
             return;
         }
 
+        CountFrame(data.Length, Stopwatch.GetTimestamp() - started);
         Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
             if (_canvas is null || _canvas.PixelWidth != size.Width || _canvas.PixelHeight != size.Height)

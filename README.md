@@ -12,7 +12,7 @@ No computador que vai ser controlado, escolha a rede (Radmin VPN, Tailscale ou u
 
 No outro, em "Computadores", clique em "Adicionar computador", coloque o IP e a senha e clique na imagem do cartão. Se o outro PC usa uma porta diferente da padrão (45820), informe no cadastro; a porta daquele PC se troca em "Configurações". Cada cartão mostra se o PC está online e a última tela vista nele (guardada cifrada no seu PC).
 
-Em cima da tela remota fica a barra: qual monitor ver, ajustes de imagem (qualidade, resolução, quadros por segundo e tamanho na janela), opções (cursor, som, área de transferência, tela cheia), tela preta, captura de tela (salva em Imagens\MTDesk) e envio de arquivo. O menu principal se esconde enquanto o acesso está aberto.
+Em cima da tela remota fica a barra: qual monitor ver, ajustes de imagem (qualidade, resolução, quadros por segundo e tamanho na janela), opções (cursor, som, área de transferência, tela cheia), tela preta, captura de tela (salva em Imagens\MTDesk), envio de arquivo e o menu Diagnóstico, que mostra latência, variação, quadros por segundo, taxa de dados e outros números da conexão, com a opção de deixar um resumo sobre a tela. O menu principal se esconde enquanto o acesso está aberto.
 
 Texto e imagem copiados em um PC podem ser colados no outro. Para mandar arquivos ou pastas, arraste para cima da tela remota: eles caem na área de trabalho do computador controlado, sem sobrescrever nada. No sentido contrário, arraste um arquivo na tela remota e solte fora da imagem (na barra de cima ou fora da janela): o programa pergunta se você quer receber. Os dois PCs precisam estar na versão 1.3.0 ou mais nova. Em "Configurações" dá para escolher a pasta onde os arquivos recebidos são salvos.
 

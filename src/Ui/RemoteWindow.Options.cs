@@ -311,6 +311,7 @@ public sealed class ViewerOptions
     public bool Audio { get; set; }
     public bool Clipboard { get; set; } = true;
     public byte Fit { get; set; }
+    public bool Overlay { get; set; }
 
     public StreamOptions Apply(StreamOptions options) =>
         options with { Quality = Quality, Fps = Fps, Scale = Scale, RemoteCursor = RemoteCursor, Audio = Audio };
