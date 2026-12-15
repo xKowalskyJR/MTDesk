@@ -71,6 +71,26 @@ public sealed class ScreenCapture : IDisposable
         return scaled;
     }
 
+    // Caminho curto para o vídeo: entrega os pixels da DXGI como estão, sem copiar para um Bitmap.
+    // Devolve null quando é preciso desenhar o cursor, reduzir a imagem ou usar o GDI; aí vale o Grab.
+    public byte[]? GrabRaw(StreamOptions options, out bool changed, out Size size)
+    {
+        changed = false;
+        size = default;
+        if (options.Scale < 100) return null;
+        var cursor = options.RemoteCursor ? CursorState() : default;
+        if (options.RemoteCursor && (cursor.Item1 & 1) != 0) return null;
+        var bounds = BoundsOf(options.Screen);
+        var duplication = Duplicate(bounds, 1000 / options.Fps, out bool screenChanged);
+        if (duplication is null) return null;
+        var wanted = options with { Fps = 0, Audio = false };
+        changed = screenChanged || cursor != _cursor || _grabbed != wanted;
+        _cursor = cursor;
+        _grabbed = wanted;
+        size = bounds.Size;
+        return duplication.Image;
+    }
+
     private static Size ScaledSize(Rectangle bounds, StreamOptions options) =>
         options.Scale < 100 ? new Size(bounds.Width * options.Scale / 100, bounds.Height * options.Scale / 100) : bounds.Size;
 

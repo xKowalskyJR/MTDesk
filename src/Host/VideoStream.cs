@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using MTDesk.Video;
 
 namespace MTDesk.Host;
@@ -25,18 +25,24 @@ public sealed class VideoStream : IDisposable
 
     public byte[]? Next(ScreenCapture capture, StreamOptions options, byte quality, bool forceKey)
     {
-        var bitmap = capture.Grab(options, out bool changed);
-        if (bitmap is null) return null;
+        var pixels = capture.GrabRaw(options, out bool changed, out var size);
+        System.Drawing.Bitmap? bitmap = null;
+        if (pixels is null)
+        {
+            bitmap = capture.Grab(options, out changed);
+            if (bitmap is null) return null;
+            size = bitmap.Size;
+        }
         if (changed) _repeats = Refinements;
         else if (_repeats > 0) _repeats--;
         else return null;
 
         int fps = Math.Min((int)options.Fps, 60);
-        if (_encoder is null || _width != bitmap.Width || _height != bitmap.Height || _fps != fps)
+        if (_encoder is null || _width != size.Width || _height != size.Height || _fps != fps)
         {
             _encoder?.Dispose();
-            _encoder = new H264Encoder(bitmap.Width, bitmap.Height, fps, Bitrate(bitmap.Width, bitmap.Height, fps, quality));
-            (_width, _height, _fps) = (bitmap.Width, bitmap.Height, fps);
+            _encoder = new H264Encoder(size.Width, size.Height, fps, Bitrate(size.Width, size.Height, fps, quality));
+            (_width, _height, _fps) = (size.Width, size.Height, fps);
             _key = true;
         }
         _encoder.SetBitrate(Bitrate(_width, _height, _fps, quality));
@@ -44,7 +50,8 @@ public sealed class VideoStream : IDisposable
         bool key = _key || forceKey;
         _key = false;
         byte[]? stream = null;
-        ScreenCapture.Pixels(bitmap, (scan0, stride) => stream = _encoder.Encode(scan0, stride, _width, _height, key));
+        if (pixels is not null) stream = EncodeRaw(pixels, key);
+        else ScreenCapture.Pixels(bitmap!, (scan0, stride) => stream = _encoder.Encode(scan0, stride, _width, _height, key));
         if (stream is null) return null;
 
         var frame = new byte[5 + stream.Length];
@@ -53,6 +60,11 @@ public sealed class VideoStream : IDisposable
         frame[4] = (byte)(key ? 1 : 0);
         stream.CopyTo(frame, 5);
         return frame;
+    }
+
+    private unsafe byte[]? EncodeRaw(byte[] pixels, bool key)
+    {
+        fixed (byte* start = pixels) return _encoder!.Encode((IntPtr)start, _width * 4, _width, _height, key);
     }
 
     // A qualidade escolhida vira taxa de dados: mais pixels e mais quadros pedem mais.

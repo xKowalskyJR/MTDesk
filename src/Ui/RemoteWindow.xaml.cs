@@ -219,6 +219,8 @@ public partial class RemoteWindow : Window
         }
         var key = ((ushort)message.wParam.ToInt64(), (ushort)((l >> 16) & 0xFF), (l & (1 << 24)) != 0);
         bool down = message.message is WM_KEYDOWN or WM_SYSKEYDOWN;
+        // A tecla Print Screen só avisa que foi solta; o outro computador precisa do aperto também.
+        if (!down && key.Item1 == 0x2C && !_keys.Contains(key)) SendKey(key, true);
         if (down) _keys.Add(key); else _keys.Remove(key);
         SendKey(key, down);
         handled = true;

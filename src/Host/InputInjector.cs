@@ -8,7 +8,7 @@ public sealed class InputInjector
 {
     private const uint MOVE = 0x0001, ABSOLUTE = 0x8000, VIRTUALDESK = 0x4000, WHEEL = 0x0800, HWHEEL = 0x1000;
     private const uint KEY_EXTENDED = 0x0001, KEY_UP = 0x0002, KEY_SCANCODE = 0x0008;
-    private const ushort VK_PAUSE = 0x13, VK_NUMLOCK = 0x90;
+    private const ushort VK_PAUSE = 0x13, VK_NUMLOCK = 0x90, VK_SNAPSHOT = 0x2C;
 
     private readonly HashSet<MouseButtons> _buttons = new();
     private readonly HashSet<(ushort Vk, ushort Scan, bool Extended)> _keys = new();
@@ -61,7 +61,7 @@ public sealed class InputInjector
     {
         if (down) _keys.Add((vk, scan, extended)); else _keys.Remove((vk, scan, extended));
 
-        bool useScan = scan != 0 && vk is not (VK_PAUSE or VK_NUMLOCK);
+        bool useScan = scan != 0 && vk is not (VK_PAUSE or VK_NUMLOCK or VK_SNAPSHOT);
         var input = new INPUT { type = 1 };
         input.u.ki = new KEYBDINPUT
         {
