@@ -50,14 +50,15 @@ public partial class RemoteWindow
     // A imagem inteira da tela remota, como está agora, em Imagens\MTDesk.
     private void SaveScreenshot()
     {
-        if (_canvas is null) return;
+        var frame = CurrentFrame();
+        if (frame is null) return;
         try
         {
             var folder = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "MTDesk");
             Directory.CreateDirectory(folder);
             var path = System.IO.Path.Combine(folder, $"{DateTime.Now:yyyy-MM-dd HH.mm.ss}.png");
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
-            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(_canvas.Clone()));
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(frame));
             using (var file = File.Create(path)) encoder.Save(file);
             ShowTransfer(Loc.T("Captura salva"), 100, path);
             _openPath = path;

@@ -76,7 +76,7 @@ public partial class RemoteWindow : Window
         {
             _ended = true;
             ComponentDispatcher.ThreadPreprocessMessage -= OnKeyboard;
-            if (PreviewKey is not null && _canvas is not null) Previews.Save(PreviewKey, _canvas);
+            if (PreviewKey is not null && CurrentFrame() is { } last) Previews.Save(PreviewKey, last);
             ReleaseAll();
             StopSound();
             _sending?.Cancel();

@@ -138,8 +138,8 @@ public partial class RemoteWindow
         Line("LAT", double.IsNaN(latency) ? "-" : $"{latency:F0} ms", LatencyColor(latency));
         Line("FPS", $"{_fps:F0}", FpsColor());
         Line("RX", $"{_receiveMbps:F1} Mbps", Brushes.White);
-        Line("DEC", $"{_decodeMs:F1} ms", Brushes.White, last: _canvas is null);
-        if (_canvas is not null) Line("RES", $"{_canvas.PixelWidth}x{_canvas.PixelHeight}", Brushes.White, last: true);
+        Line("DEC", $"{_decodeMs:F1} ms", Brushes.White, last: RemoteSize is null);
+        if (RemoteSize is { } size) Line("RES", $"{size.Width}x{size.Height}", Brushes.White, last: true);
     }
 
     private void UpdateMenu()
@@ -171,7 +171,7 @@ public partial class RemoteWindow
         Set("Decodificação", $"{_decodeMs:F1} ms");
         Set("Decodificador", _videoOn ? _decoder?.Report() ?? "-" : "-");
         Set("Transporte do vídeo", _videoOn ? connection?.VideoTransport ?? "-" : "-");
-        Set("Resolução remota", _canvas is null ? "-" : $"{_canvas.PixelWidth} x {_canvas.PixelHeight}");
+        Set("Resolução remota", RemoteSize is { } remote ? $"{remote.Width} x {remote.Height}" : "-");
         Set("Ajuste escolhido", $"{(_options.Quality == StreamOptions.Automatic ? Loc.T("Automática") : _options.Quality + "%")} · {_options.Scale}% · {FpsText} fps");
         Set("Segurança", connection?.Security ?? "-");
         Set("Endereço remoto", connection?.RemoteEndpoint ?? "-");
