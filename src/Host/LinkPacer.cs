@@ -14,10 +14,14 @@ public sealed class LinkPacer
     private readonly Queue<long> _sent = new();
     private long _best = long.MaxValue, _bestSince, _lastCut;
     private int _cut;
+    private volatile bool _game;
+
+    // Em jogo a imagem precisa chegar logo: menos quadros a caminho e menos tolerância ao atraso.
+    public bool Game { set => _game = value; }
 
     public int Window
     {
-        get { lock (_sync) return _cut >= 36 ? 1 : _cut > 0 ? 2 : FramesInFlight; }
+        get { lock (_sync) return _cut >= 36 ? 1 : _cut > 0 || _game ? 2 : FramesInFlight; }
     }
 
     public int InFlight
@@ -45,13 +49,13 @@ public sealed class LinkPacer
             // A menor demora recente é a da rede livre; ela é medida de novo de tempos em tempos.
             if (delay <= _best || now - _bestSince > 20_000) (_best, _bestSince) = (delay, now);
 
-            if (delay > Math.Min(_best + Slack, Limit))
+            if (delay > Math.Min(_best + (_game ? Slack / 3 : Slack), Limit))
             {
                 if (now - _lastCut < 200) return;
                 _cut = Math.Min(_cut + 12, 60);
                 _lastCut = now;
             }
-            else if (delay < _best + Slack / 2) _cut = Math.Max(0, _cut - 2);
+            else if (delay < _best + (_game ? Slack / 6 : Slack / 2)) _cut = Math.Max(0, _cut - 2);
         }
     }
 }

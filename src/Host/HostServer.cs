@@ -282,11 +282,13 @@ public sealed class HostServer : IDisposable
             int streak = 0;
             while (!stop.Token.WaitHandle.WaitOne(100))
             {
-                bool hidden = CursorHidden();
+                bool hidden = GameCursor();
                 streak = hidden == reported ? 0 : streak + 1;
-                if (streak < 3) continue; // só vale se ficar assim por 300 ms
+                // Para ligar, tem que ficar assim por 1 s; para desligar, 300 ms.
+                if (streak < (hidden ? 10 : 3)) continue;
                 reported = hidden;
                 streak = 0;
+                pacer.Game = hidden;
                 TrySend(Msg.GameCursor, [(byte)(hidden ? 1 : 0)]);
             }
         })
@@ -540,11 +542,29 @@ public sealed class HostServer : IDisposable
 
     private const int CaptureLimitMs = 8000;
 
-    private static bool CursorHidden()
+    // Cursor escondido numa janela em tela cheia sem moldura: é assim que os jogos pedem só o movimento do mouse.
+    private static bool GameCursor()
     {
         var info = new CursorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorInfo>() };
-        return GetCursorInfo(ref info) && (info.Flags & 1) == 0;
+        if (!GetCursorInfo(ref info) || (info.Flags & 1) != 0) return false;
+        var window = GetForegroundWindow();
+        if (window == IntPtr.Zero || (GetWindowLong(window, -16) & 0xC00000) == 0xC00000) return false;
+        var monitor = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
+        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref monitor) || !GetWindowRect(window, out var rect)) return false;
+        return rect.Left <= monitor.Left && rect.Top <= monitor.Top && rect.Right >= monitor.Right && rect.Bottom >= monitor.Bottom;
     }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct MonitorInfo { public int Size, Left, Top, Right, Bottom, WorkLeft, WorkTop, WorkRight, WorkBottom, Flags; }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct WindowRect { public int Left, Top, Right, Bottom; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out WindowRect rect);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
     private struct CursorInfo { public int Size, Flags; public IntPtr Cursor; public int X, Y; }
