@@ -6,11 +6,12 @@
     <!-- Só para a captura de tela e os tipos de mouse; a interface é WPF. -->
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);WFO0003;WFAC010</NoWarn>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
-    <Version>1.6.9</Version>
+    <Version>1.7.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

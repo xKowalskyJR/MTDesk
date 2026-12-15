@@ -68,6 +68,7 @@ public partial class RemoteWindow
         DisconnectButton.Click += (_, _) => Close();
         PrivacyButton.Click += (_, _) => TogglePrivacy();
 
+        InitializeVideo();
         ShowFeatures(HostFeatures.None);
     }
 
@@ -193,6 +194,7 @@ public partial class RemoteWindow
             : Loc.T(PrivacyButton.IsEnabled ? "Liga ou desliga a tela preta no computador remoto."
                 : "Para usar a tela preta, ative o modo administrador no computador remoto.");
         ShareClipboard();
+        ApplyTransmission();
         if (SendWhenReady && extras)
         {
             SendWhenReady = false;
@@ -312,6 +314,7 @@ public sealed class ViewerOptions
     public bool Clipboard { get; set; } = true;
     public byte Fit { get; set; }
     public bool Overlay { get; set; }
+    public byte Transmission { get; set; }
 
     public StreamOptions Apply(StreamOptions options) =>
         options with { Quality = Quality, Fps = Fps, Scale = Scale, RemoteCursor = RemoteCursor, Audio = Audio };

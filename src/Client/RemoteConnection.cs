@@ -31,6 +31,8 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
     public string LocalEndpoint => _client.Client.LocalEndPoint?.ToString() ?? "";
 
     public event Action<byte[]>? FrameReceived;
+    public event Action<byte[]>? VideoReceived;
+    public event Action<bool>? VideoModeReceived;
     public event Action<string>? StatusReceived;
     public event Action<string>? ScreensReceived;
     public event Action<byte[]>? SoundReceived;
@@ -173,6 +175,8 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
                     if (sent != 0) LatencyMeasured?.Invoke(System.Diagnostics.Stopwatch.GetElapsedTime(sent).TotalMilliseconds);
                 }
                 else if (type == Msg.Frame) FrameReceived?.Invoke(payload);
+                else if (type == Msg.VideoFrame) VideoReceived?.Invoke(payload);
+                else if (type == Msg.VideoMode && payload.Length == 1) VideoModeReceived?.Invoke(payload[0] == 1);
                 else if (type == Msg.Status) StatusReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Screens) ScreensReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Sound) SoundReceived?.Invoke(payload);

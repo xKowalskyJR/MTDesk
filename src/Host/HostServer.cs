@@ -225,6 +225,7 @@ public sealed class HostServer : IDisposable
         var features = HostFeatures.Extras | HostFeatures.SendsFiles;
         if (AdminMode.Active)
             features |= HostFeatures.PrivacyAllowed | (PrivacyScreen.Installed ? HostFeatures.PrivacyInstalled : 0);
+        if (Video.H264Encoder.Supported) features |= HostFeatures.Video;
         Send(Msg.Features, [(byte)features]);
 
         void TrySend(Msg type, byte[] payload)
@@ -248,13 +249,21 @@ public sealed class HostServer : IDisposable
         // Se a captura travar (driver de vídeo, troca para a área segura do Windows), a thread é abandonada e uma nova assume.
         Thread? video = null;
         CancellationTokenSource? videoStop = null;
+        int videoMode = 0, keyRequested = 0;
+        void VideoFailed(string reason)
+        {
+            Volatile.Write(ref videoMode, 0);
+            Log?.Invoke(Loc.F("O vídeo H.264 falhou ({0}). Voltando para JPEG.", reason));
+            TrySend(Msg.VideoMode, [0]);
+        }
         var pulse = new VideoPulse();
         void StartVideo()
         {
             videoStop?.Cancel();
             var token = (videoStop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token)).Token;
             var mine = pulse = new VideoPulse();
-            video = new Thread(() => VideoLoop(client, Send, credits, pacer, () => Volatile.Read(ref options), token, mine))
+            video = new Thread(() => VideoLoop(client, Send, credits, pacer, () => Volatile.Read(ref options), token, mine,
+                () => Volatile.Read(ref videoMode) == 1, () => Interlocked.Exchange(ref keyRequested, 0) == 1, VideoFailed))
             { IsBackground = true, Name = "video" };
             video.Start();
         }
@@ -316,6 +325,12 @@ public sealed class HostServer : IDisposable
                         break;
                     case Msg.MouseMove when p.Length == 4:
                         input.MouseMove(U16(p, 0), U16(p, 2));
+                        break;
+                    case Msg.VideoMode when p.Length == 1:
+                        Volatile.Write(ref videoMode, p[0] == 1 && Video.H264Encoder.Supported ? 1 : 0);
+                        break;
+                    case Msg.KeyRequest:
+                        Volatile.Write(ref keyRequested, 1);
                         break;
                     case Msg.MouseDelta when p.Length == 4:
                         input.MouseDelta(BinaryPrimitives.ReadInt16LittleEndian(p), BinaryPrimitives.ReadInt16LittleEndian(p.AsSpan(2)));
@@ -450,9 +465,11 @@ public sealed class HostServer : IDisposable
 
     private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, LinkPacer pacer,
         Func<StreamOptions> options,
-        CancellationToken stop, VideoPulse pulse)
+        CancellationToken stop, VideoPulse pulse, Func<bool> useVideo, Func<bool> takeKeyRequest, Action<string> videoFailed)
     {
         using var capture = new ScreenCapture();
+        using var stream = new VideoStream();
+        bool wasVideo = false, loggedVideo = false;
         var clock = new Stopwatch();
         bool unavailable = false;
         string method = "";
@@ -486,7 +503,7 @@ public sealed class HostServer : IDisposable
                 // tentar capturar nela só trava ou devolve preto.
                 if (SecureDesktopActive())
                 {
-                    if (!unavailable)
+                    if (!unavailable) Log?.Invoke(Loc.F("Área de trabalho segura ativa: {0}.", _desktopName));
                         send(Msg.Status, Encoding.UTF8.GetBytes(Loc.T("Tela indisponível: computador bloqueado ou aguardando confirmação de administrador.")));
                     unavailable = true;
                     credits.Release();
@@ -494,17 +511,43 @@ public sealed class HostServer : IDisposable
                     continue;
                 }
                 byte[]? frame = null;
+                bool video = useVideo();
+                if (video != wasVideo)
+                {
+                    capture.Reset();
+                    stream.Reset();
+                    wasVideo = video;
+                }
                 pulse.Since = Environment.TickCount64;
                 pulse.Capturing = true;
                 try
                 {
-                    frame = capture.Capture(current, quality);
+                    if (video)
+                    {
+                        try
+                        {
+                            frame = stream.Next(capture, current, quality, takeKeyRequest());
+                            if (frame is not null && !loggedVideo)
+                            {
+                                loggedVideo = true;
+                                Log?.Invoke(Loc.F("Vídeo H.264 pelo codificador: {0}.", stream.Kind));
+                            }
+                        }
+                        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+                        {
+                            videoFailed(e.Message);
+                            video = false;
+                            loggedVideo = false;
+                        }
+                    }
+                    else frame = capture.Capture(current, quality);
                     if (method != capture.Method) Log?.Invoke(Loc.F("Captura de tela: {0}.", method = capture.Method));
                 }
                 catch (Exception e) when (e is System.ComponentModel.Win32Exception or System.Runtime.InteropServices.ExternalException
                     or ArgumentException or AggregateException)
                 {
                     // O Windows não permite capturar a tela de bloqueio nem o aviso do UAC.
+                    if (!unavailable) Log?.Invoke(Loc.F("Captura de tela indisponível: {0}", e.Message));
                     if (!unavailable)
                         send(Msg.Status, Encoding.UTF8.GetBytes(Loc.T("Tela indisponível: computador bloqueado ou aguardando confirmação de administrador.")));
                     unavailable = true;
@@ -524,8 +567,8 @@ public sealed class HostServer : IDisposable
                 else
                 {
                     pacer.Sent();
-                    send(Msg.Frame, frame);
-                    blurry |= quality < current.Quality;
+                    send(video ? Msg.VideoFrame : Msg.Frame, frame);
+                    if (!video) blurry |= quality < current.Quality;
                     still.Restart();
                     unavailable = false;
                 }
@@ -607,15 +650,24 @@ public sealed class HostServer : IDisposable
     }
 
     // Verdadeiro quando quem recebe o teclado e o mouse está numa área de trabalho que este programa não alcança.
+    private static string _desktopName = "";
+
     private static bool SecureDesktopActive()
     {
         var desktop = OpenInputDesktop(0, false, 0x0001);
-        if (desktop == IntPtr.Zero) return true;
+        if (desktop == IntPtr.Zero)
+        {
+            // Acesso negado é a área segura (UAC, bloqueio); qualquer outro erro não diz nada sobre a tela.
+            int error = System.Runtime.InteropServices.Marshal.GetLastWin32Error();
+            _desktopName = $"erro {error}";
+            return error == 5;
+        }
         try
         {
             var name = new StringBuilder(256);
-            return GetUserObjectInformation(desktop, 2, name, name.Capacity * 2, out _)
-                && !string.Equals(name.ToString(), "Default", StringComparison.OrdinalIgnoreCase);
+            bool read = GetUserObjectInformation(desktop, 2, name, name.Capacity * 2, out _);
+            _desktopName = name.ToString();
+            return read && !string.Equals(_desktopName, "Default", StringComparison.OrdinalIgnoreCase);
         }
         finally { CloseDesktop(desktop); }
     }

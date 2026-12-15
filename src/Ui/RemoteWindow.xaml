@@ -115,6 +115,11 @@
                         <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Tamanho na janela'}" Margin="0" />
                     </StackPanel>
                     <StackPanel x:Name="FitList" Orientation="Horizontal" />
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,5">
+                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7FC;" Margin="0,0,7,0" />
+                        <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Transmissão'}" Margin="0" />
+                    </StackPanel>
+                    <StackPanel x:Name="TransmissionList" Orientation="Horizontal" />
                 </StackPanel>
             </Border>
         </Popup>

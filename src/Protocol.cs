@@ -43,6 +43,9 @@ public enum Msg : byte
     MouseMode = 41,
     GameCursor = 42,
     CursorShape = 43,
+    VideoFrame = 44,
+    VideoMode = 45,
+    KeyRequest = 46,
 }
 
 // Estado da tela preta, avisado a quem está controlando.
@@ -50,7 +53,7 @@ public enum PrivacyState : byte { Off = 0, Active = 1, Failed = 2 }
 
 // O que o computador controlado aceita. Quem controla só usa o que foi anunciado.
 [Flags]
-public enum HostFeatures : byte { None = 0, Extras = 1, PrivacyAllowed = 2, PrivacyInstalled = 4, SendsFiles = 8 }
+public enum HostFeatures : byte { None = 0, Extras = 1, PrivacyAllowed = 2, PrivacyInstalled = 4, SendsFiles = 8, Video = 16 }
 
 public enum AuthStatus : byte { Ok = 0, WrongPassword = 1, Locked = 2, Busy = 3 }
 

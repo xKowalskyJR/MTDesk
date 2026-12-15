@@ -111,6 +111,7 @@ public partial class RemoteWindow : Window
         connection.StatusReceived += text => Dispatcher.BeginInvoke(() => ShowBanner(text));
         ListenGame(connection);
         ListenShape(connection);
+        ListenVideo(connection);
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
             if (!IsLoaded) return;

@@ -37,6 +37,50 @@ public sealed class ScreenCapture : IDisposable
         return screen < all.Length ? all[screen].Bounds : Screen.PrimaryScreen!.Bounds;
     }
 
+    private StreamOptions? _grabbed;
+
+    // A imagem inteira da tela agora (com cursor e escala), para o codificador de vídeo.
+    // "changed" é falso quando nada se mexeu desde a anterior; aí vem a mesma imagem de novo.
+    public Bitmap? Grab(StreamOptions options, out bool changed)
+    {
+        var bounds = BoundsOf(options.Screen);
+        var wanted = options with { Fps = 0, Audio = false };
+        var duplication = Duplicate(bounds, 1000 / options.Fps, out bool screenChanged);
+        var cursor = options.RemoteCursor ? CursorState() : default;
+        changed = duplication is null || screenChanged || cursor != _cursor || _grabbed != wanted;
+        _cursor = cursor;
+        _grabbed = wanted;
+        var last = options.Scale < 100 ? _scaled : _bitmap;
+        if (!changed && last is not null && last.Size == ScaledSize(bounds, options)) return last;
+        changed = true;
+
+        var bitmap = Sized(ref _bitmap, bounds.Size);
+        if (duplication is not null) Copy(duplication.Image, bitmap);
+        using (var g = Graphics.FromImage(bitmap))
+        {
+            if (duplication is null) g.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+            if (options.RemoteCursor) DrawCursor(g, bounds.Location);
+        }
+        if (options.Scale >= 100) return bitmap;
+
+        var size = ScaledSize(bounds, options);
+        var scaled = Sized(ref _scaled, size);
+        using var scaler = Graphics.FromImage(scaled);
+        scaler.InterpolationMode = InterpolationMode.Bilinear;
+        scaler.DrawImage(bitmap, new Rectangle(Point.Empty, size));
+        return scaled;
+    }
+
+    private static Size ScaledSize(Rectangle bounds, StreamOptions options) =>
+        options.Scale < 100 ? new Size(bounds.Width * options.Scale / 100, bounds.Height * options.Scale / 100) : bounds.Size;
+
+    public static void Pixels(Bitmap bitmap, Action<IntPtr, int> use)
+    {
+        var data = bitmap.LockBits(new Rectangle(Point.Empty, bitmap.Size), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
+        try { use(data.Scan0, data.Stride); }
+        finally { bitmap.UnlockBits(data); }
+    }
+
     // Devolve só o que mudou desde o quadro anterior, ou null se nada mudou.
     // Formato: largura, altura e quantidade (2 bytes cada); para cada pedaço, x, y, largura, altura
     // (2 bytes cada), tamanho (4 bytes) e o JPEG.
@@ -131,7 +175,11 @@ public sealed class ScreenCapture : IDisposable
     }
 
     // O próximo quadro vai inteiro.
-    public void Reset() => _sent = null;
+    public void Reset()
+    {
+        _sent = null;
+        _grabbed = null;
+    }
 
     private List<Rectangle> Changed(Size size, int stride, bool full)
     {
