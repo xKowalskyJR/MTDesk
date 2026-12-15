@@ -314,6 +314,7 @@ public sealed class ViewerOptions
     public bool Clipboard { get; set; } = true;
     public byte Fit { get; set; }
     public bool Overlay { get; set; }
+    public bool OverlayInline { get; set; }
     public byte Transmission { get; set; }
 
     public StreamOptions Apply(StreamOptions options) =>

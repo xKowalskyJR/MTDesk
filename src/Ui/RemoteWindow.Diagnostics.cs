@@ -38,6 +38,13 @@ public partial class RemoteWindow
             SaveOptions();
             UpdateDiagnostics();
         };
+        OverlayInlineCheck.IsChecked = _saved.OverlayInline;
+        OverlayInlineCheck.Click += (_, _) =>
+        {
+            _saved.OverlayInline = OverlayInlineCheck.IsChecked == true;
+            SaveOptions();
+            UpdateDiagnostics();
+        };
         DiagTab.Checked += (_, _) => UpdateDiagnostics();
         foreach (var name in DiagRows)
         {
@@ -121,7 +128,7 @@ public partial class RemoteWindow
         {
             text.Add(new Run(label.PadRight(4)) { Foreground = Brushes.Gray });
             text.Add(new Run(value) { Foreground = color, FontWeight = FontWeights.SemiBold });
-            if (!last) text.Add(new LineBreak());
+            if (!last) text.Add(_saved.OverlayInline ? new Run("    ") : new LineBreak());
         }
         double latency = LastLatency;
         Line("LAT", double.IsNaN(latency) ? "-" : $"{latency:F0} ms", LatencyColor(latency));

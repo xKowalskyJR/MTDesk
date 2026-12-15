@@ -134,6 +134,12 @@
                             <TextBlock Text="{ui:Tr 'Mostrar na tela (latência e FPS)'}" />
                         </StackPanel>
                     </CheckBox>
+                    <CheckBox x:Name="OverlayInlineCheck" Style="{StaticResource MenuToggle}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE700;" Margin="0,0,10,0" />
+                            <TextBlock Text="{ui:Tr 'Tudo em uma linha'}" />
+                        </StackPanel>
+                    </CheckBox>
                     <Border Style="{StaticResource Divider}" Margin="6,6" />
                     <DockPanel Margin="10,2,10,4">
                         <TextBlock Style="{StaticResource Caption}" Text="{ui:Tr 'Latência (últimos 60 segundos)'}" Margin="0" />

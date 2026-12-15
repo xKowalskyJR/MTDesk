@@ -59,6 +59,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Senha (mínimo {0} caracteres)"] = "Password (at least {0} characters)",
         ["Permitir acesso"] = "Allow access",
         ["Conectando..."] = "Connecting...",
+        ["Tudo em uma linha"] = "Everything on one line",
         ["Área de trabalho segura ativa: {0}."] = "Secure desktop active: {0}.",
         ["Captura de tela indisponível: {0}"] = "Screen capture unavailable: {0}",
         ["Transmissão"] = "Streaming",

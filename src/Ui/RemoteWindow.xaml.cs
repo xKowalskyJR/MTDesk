@@ -213,6 +213,7 @@ public partial class RemoteWindow : Window
             && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt))
         {
             SetGameMode(!_game);
+            ReleaseAll();
             handled = true;
             return;
         }
@@ -229,6 +230,10 @@ public partial class RemoteWindow : Window
         {
             ReadDrop(wParam);
             handled = true;
+        }
+        else if (message == 0x00FF && _game)
+        {
+            ReadRaw(lParam);
         }
         else if (message == WM_MOUSEHWHEEL)
         {
@@ -252,11 +257,7 @@ public partial class RemoteWindow : Window
 
     private void OnMove(object sender, MouseEventArgs e)
     {
-        if (_game)
-        {
-            SendGameMove();
-            return;
-        }
+        if (_game) return;
         if (!TryMap(e.GetPosition(Screen), _buttons.Count > 0, out var p) || p == _last) return;
         _last = p;
         var data = new byte[4];

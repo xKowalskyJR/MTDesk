@@ -59,14 +59,17 @@ public partial class RemoteWindow
             Surface.Cursor = Cursors.None;
             Surface.CaptureMouse();
             Confine();
-            Recenter();
-            ShowTransfer(Loc.T("Modo jogo ligado. Ctrl+Alt+G para sair."), 100, "");
+            ListenRaw(true);
+            ShowTransfer(GameToast, 100, "");
+            HideTransferLater(3000);
         }
         else
         {
             Surface.Cursor = _shape;
             Surface.ReleaseMouseCapture();
             ClipCursor(IntPtr.Zero);
+            ListenRaw(false);
+            if (TransferTitle.Text == GameToast) Transfer.Visibility = System.Windows.Visibility.Collapsed;
         }
     }
 
@@ -77,38 +80,53 @@ public partial class RemoteWindow
         return ((int)origin.X, (int)origin.Y, (int)(corner.X - origin.X), (int)(corner.Y - origin.Y));
     }
 
+    private string GameToast => Loc.T("Modo jogo ligado. Ctrl+Alt+G para sair.");
+
+    // O cursor fica preso no meio da imagem; quem manda o movimento é o mouse "cru" (WM_INPUT), sem recolocar o cursor a cada passo.
     private void Confine()
     {
         var (x, y, w, h) = SurfaceBounds();
-        var area = new Rect { Left = x, Top = y, Right = x + w, Bottom = y + h };
+        int cx = x + w / 2, cy = y + h / 2;
+        var area = new Rect { Left = cx, Top = cy, Right = cx + 2, Bottom = cy + 2 };
         ClipCursor(ref area);
     }
 
-    private void Recenter()
+    private void ListenRaw(bool on)
     {
-        var (x, y, w, h) = SurfaceBounds();
-        SetCursorPos(x + w / 2, y + h / 2);
+        var device = new RawDevice { UsagePage = 1, Usage = 2, Flags = on ? 0u : 1u, Target = on ? _handle : IntPtr.Zero };
+        RegisterRawInputDevices([device], 1, (uint)Marshal.SizeOf<RawDevice>());
     }
 
-    private void SendGameMove()
+    // Soma o movimento relativo do mouse que chegou na mensagem.
+    private void ReadRaw(IntPtr rawInput)
     {
-        var (x, y, w, h) = SurfaceBounds();
-        int centerX = x + w / 2, centerY = y + h / 2;
-        if (!GetCursorPos(out var now)) return;
-        int dx = now.X - centerX, dy = now.Y - centerY;
-        if (dx == 0 && dy == 0) return;
-        SetCursorPos(centerX, centerY);
-        var data = new byte[4];
-        BitConverter.TryWriteBytes(data.AsSpan(0), (short)Math.Clamp(dx, short.MinValue, short.MaxValue));
-        BitConverter.TryWriteBytes(data.AsSpan(2), (short)Math.Clamp(dy, short.MinValue, short.MaxValue));
-        _connection?.Send(Msg.MouseDelta, data);
+        uint size = 0;
+        uint header = (uint)Marshal.SizeOf<RawHeader>();
+        GetRawInputData(rawInput, 0x10000003, IntPtr.Zero, ref size, header);
+        if (size == 0 || size > 1024) return;
+        var buffer = Marshal.AllocHGlobal((int)size);
+        try
+        {
+            if (GetRawInputData(rawInput, 0x10000003, buffer, ref size, header) != size) return;
+            if (Marshal.ReadInt32(buffer, 0) != 0) return; // só mouse
+            int flags = Marshal.ReadInt16(buffer, (int)header);
+            if ((flags & 1) != 0) return; // posição absoluta: não é movimento
+            int dx = Marshal.ReadInt32(buffer, (int)header + 12), dy = Marshal.ReadInt32(buffer, (int)header + 16);
+            if (dx == 0 && dy == 0) return;
+            var data = new byte[4];
+            BitConverter.TryWriteBytes(data.AsSpan(0), (short)Math.Clamp(dx, short.MinValue, short.MaxValue));
+            BitConverter.TryWriteBytes(data.AsSpan(2), (short)Math.Clamp(dy, short.MinValue, short.MaxValue));
+            _connection?.Send(Msg.MouseDelta, data);
+        }
+        finally { Marshal.FreeHGlobal(buffer); }
     }
 
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
-    [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential)] private struct RawDevice { public ushort UsagePage, Usage; public uint Flags; public IntPtr Target; }
+    [StructLayout(LayoutKind.Sequential)] private struct RawHeader { public uint Type, Size; public IntPtr Device, Parameter; }
 
-    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] private static extern bool GetCursorPos(out NativePoint point);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool RegisterRawInputDevices(RawDevice[] devices, uint count, uint size);
+    [DllImport("user32.dll")] private static extern uint GetRawInputData(IntPtr rawInput, uint command, IntPtr data, ref uint size, uint header);
     [DllImport("user32.dll")] private static extern bool ClipCursor(ref Rect area);
     [DllImport("user32.dll")] private static extern bool ClipCursor(IntPtr area);
 }
