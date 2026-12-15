@@ -245,11 +245,36 @@ public sealed class HostServer : IDisposable
         CancellationTokenSource? sending = null;
         ClipboardSync? clipboard = null;
         var copied = Task.CompletedTask;
-        var video = new Thread(() => VideoLoop(client, Send, credits, pacer, () => Volatile.Read(ref options), stop.Token))
-        { IsBackground = true, Name = "video" };
+        // Se a captura travar (driver de vídeo, troca para a área segura do Windows), a thread é abandonada e uma nova assume.
+        Thread? video = null;
+        CancellationTokenSource? videoStop = null;
+        var pulse = new VideoPulse();
+        void StartVideo()
+        {
+            videoStop?.Cancel();
+            var token = (videoStop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token)).Token;
+            var mine = pulse = new VideoPulse();
+            video = new Thread(() => VideoLoop(client, Send, credits, pacer, () => Volatile.Read(ref options), token, mine))
+            { IsBackground = true, Name = "video" };
+            video.Start();
+        }
+        var watchdog = new Thread(() =>
+        {
+            while (!stop.Token.WaitHandle.WaitOne(1000))
+            {
+                var current = pulse;
+                if (!current.Capturing || Environment.TickCount64 - current.Since < CaptureLimitMs) continue;
+                Log?.Invoke(Loc.T("A captura de tela travou. Reiniciando a captura."));
+                TrySend(Msg.Status, Encoding.UTF8.GetBytes(Loc.T("A captura de tela travou no computador remoto. Reiniciando...")));
+                if (credits.CurrentCount < LinkPacer.FramesInFlight) credits.Release(); // o quadro da thread abandonada não volta
+                StartVideo();
+            }
+        })
+        { IsBackground = true, Name = "vigia" };
         var sound = new Thread(() => SoundLoop(Send, () => Volatile.Read(ref options).Audio, stop.Token))
         { IsBackground = true, Name = "som" };
-        video.Start();
+        StartVideo();
+        watchdog.Start();
         sound.Start();
         try
         {
@@ -370,7 +395,8 @@ public sealed class HostServer : IDisposable
             clipboard?.Dispose();
             cover.Dispose();
             input.ReleaseAll();
-            video.Join();
+            // Nada aqui pode esperar para sempre: senão a sessão nunca termina e o PC fica "ocupado".
+            video?.Join(2000);
             sound.Join(1000); // o driver de áudio não pode segurar o fim da sessão
         }
     }
@@ -393,7 +419,7 @@ public sealed class HostServer : IDisposable
 
     private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, LinkPacer pacer,
         Func<StreamOptions> options,
-        CancellationToken stop)
+        CancellationToken stop, VideoPulse pulse)
     {
         using var capture = new ScreenCapture();
         var clock = new Stopwatch();
@@ -425,7 +451,20 @@ public sealed class HostServer : IDisposable
                     quality = current.Quality;
                     blurry = false;
                 }
+                // A confirmação do UAC e de alguns antivírus aparece numa área de trabalho à parte:
+                // tentar capturar nela só trava ou devolve preto.
+                if (SecureDesktopActive())
+                {
+                    if (!unavailable)
+                        send(Msg.Status, Encoding.UTF8.GetBytes(Loc.T("Tela indisponível: computador bloqueado ou aguardando confirmação de administrador.")));
+                    unavailable = true;
+                    credits.Release();
+                    stop.WaitHandle.WaitOne(300);
+                    continue;
+                }
                 byte[]? frame = null;
+                pulse.Since = Environment.TickCount64;
+                pulse.Capturing = true;
                 try
                 {
                     frame = capture.Capture(current, quality);
@@ -441,6 +480,11 @@ public sealed class HostServer : IDisposable
                     capture.Reset();
                     stop.WaitHandle.WaitOne(500);
                 }
+                finally
+                {
+                    pulse.Capturing = false;
+                }
+                if (stop.IsCancellationRequested) return; // thread abandonada que acabou de destravar
 
                 if (frame is null)
                 {
@@ -470,6 +514,34 @@ public sealed class HostServer : IDisposable
             timeEndPeriod(1);
         }
     }
+
+    private const int CaptureLimitMs = 8000;
+
+    // Marca quando a captura começou, para o vigia perceber que travou.
+    private sealed class VideoPulse
+    {
+        public volatile bool Capturing;
+        public long Since;
+    }
+
+    // Verdadeiro quando quem recebe o teclado e o mouse está numa área de trabalho que este programa não alcança.
+    private static bool SecureDesktopActive()
+    {
+        var desktop = OpenInputDesktop(0, false, 0x0001);
+        if (desktop == IntPtr.Zero) return true;
+        try
+        {
+            var name = new StringBuilder(256);
+            return GetUserObjectInformation(desktop, 2, name, name.Capacity * 2, out _)
+                && !string.Equals(name.ToString(), "Default", StringComparison.OrdinalIgnoreCase);
+        }
+        finally { CloseDesktop(desktop); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)] private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint access);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr desktop);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern bool GetUserObjectInformation(IntPtr handle, int index, StringBuilder info, int length, out int needed);
 
     private delegate void SendMessage(Msg type, ReadOnlySpan<byte> payload);
 

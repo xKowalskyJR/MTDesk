@@ -59,6 +59,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Senha (mínimo {0} caracteres)"] = "Password (at least {0} characters)",
         ["Permitir acesso"] = "Allow access",
         ["Conectando..."] = "Connecting...",
+        ["A captura de tela travou. Reiniciando a captura."] = "Screen capture froze. Restarting it.",
+        ["A captura de tela travou no computador remoto. Reiniciando..."] = "Screen capture froze on the remote computer. Restarting...",
         ["Diagnóstico"] = "Diagnostics",
         ["Mostrar na tela (latência e FPS)"] = "Show on screen (latency and FPS)",
         ["Latência (últimos 60 segundos)"] = "Latency (last 60 seconds)",

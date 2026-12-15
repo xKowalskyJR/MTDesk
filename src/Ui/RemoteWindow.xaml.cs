@@ -43,6 +43,7 @@ public partial class RemoteWindow : Window
         InitializeOptions();
         InitializeFiles();
         InitializeDiagnostics();
+        InitializeKeyboardGrab();
         Loaded += async (_, _) => await AttachAsync(pending);
 
         // A área de rolagem marca os eventos como tratados, por isso o "true".
