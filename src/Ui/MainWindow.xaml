@@ -18,20 +18,33 @@
                 <TextBlock Text="MTDesk" FontSize="20" FontWeight="Bold" Margin="11,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
 
-            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" CornerRadius="10" Padding="12,8,8,8">
-                <StackPanel>
-                    <DockPanel Height="30">
-                        <Button x:Name="UpdateButton" DockPanel.Dock="Right" Style="{StaticResource BarButton}" Padding="8,5" Margin="0">
-                            <TextBlock Text="{ui:Tr 'Atualizações'}" FontSize="12" Foreground="{DynamicResource Muted}" />
-                        </Button>
+            <!-- O cartão inteiro é o botão: mostra a versão e, ao clicar, vira a barra de progresso. -->
+            <Button x:Name="UpdateButton" DockPanel.Dock="Bottom" Cursor="Hand" Focusable="False" Height="48" Padding="14,0"
+                    ToolTip="{ui:Tr 'Procurar atualizações'}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Card" Background="{DynamicResource Surface}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Card" Property="Background" Value="{DynamicResource SurfaceHover}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+                <Grid>
+                    <DockPanel x:Name="IdlePanel">
+                        <TextBlock DockPanel.Dock="Right" Text="{ui:Tr 'Atualizações'}" FontSize="12" Foreground="{DynamicResource Muted}"
+                                   VerticalAlignment="Center" />
                         <TextBlock x:Name="VersionText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
-                    <StackPanel x:Name="CheckingPanel" Visibility="Collapsed" Margin="0,4,4,4">
-                        <TextBlock Text="{ui:Tr 'Verificando atualizações...'}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,4" />
-                        <ProgressBar IsIndeterminate="True" Height="4" />
+                    <StackPanel x:Name="CheckingPanel" Visibility="Collapsed" VerticalAlignment="Center">
+                        <TextBlock x:Name="UpdateStatus" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+                        <ProgressBar x:Name="UpdateBar" IsIndeterminate="True" Height="4" Maximum="100" />
                     </StackPanel>
-                </StackPanel>
-            </Border>
+                </Grid>
+            </Button>
 
             <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="14,0,0,12">
                 <Ellipse x:Name="StatusDot" Width="8" Height="8" />

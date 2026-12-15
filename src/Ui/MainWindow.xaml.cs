@@ -492,21 +492,24 @@ public partial class MainWindow : Window
             Log.Step("verificando atualização");
             var release = await Task.Run(_updater.CheckAsync);
             Log.Step("atualização verificada");
-            ShowChecking(false);
             if (release is null)
             {
+                ShowChecking(false);
                 if (manual) Dialog.Info(this, Loc.T("Nenhuma atualização disponível"), Loc.F("Você está usando a versão mais recente ({0}).", Updater.CurrentVersion));
                 return;
             }
 
-            // Iniciado junto com o Windows não há ninguém para responder, então instala direto.
-            if (_autostart && !manual)
+            // Clicou no cartão: instala ali mesmo. Iniciado junto com o Windows não há ninguém para responder,
+            // então também instala direto. A verificação automática com a janela aberta pergunta antes.
+            if (manual) await InstallInCardAsync(release);
+            else if (_autostart)
             {
                 if (_server?.HasSession == true) return;
                 await Task.Run(() => _updater.InstallAsync(release, Environment.ProcessPath!));
             }
             else
             {
+                ShowChecking(false);
                 BringUp();
                 if (new UpdateWindow(_updater, release) { Owner = this }.ShowDialog() != true) return;
             }
@@ -528,8 +531,32 @@ public partial class MainWindow : Window
 
     private void ShowChecking(bool checking)
     {
-        UpdateButton.Visibility = checking ? Visibility.Collapsed : Visibility.Visible;
+        IdlePanel.Visibility = checking ? Visibility.Collapsed : Visibility.Visible;
         CheckingPanel.Visibility = checking ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButton.IsHitTestVisible = !checking;
+        if (checking)
+        {
+            UpdateStatus.Text = Loc.T("Procurando atualização...");
+            UpdateBar.IsIndeterminate = true;
+        }
+    }
+
+    // O download e a troca do executável aparecem no próprio cartão.
+    private async Task InstallInCardAsync(Release release)
+    {
+        const double MB = 1024 * 1024;
+        UpdateStatus.Text = Loc.F("Atualizando para a versão {0}...", release.Version);
+        var progress = new Progress<(long Done, long? Total)>(p =>
+        {
+            UpdateBar.IsIndeterminate = p.Total is null or 0;
+            if (p.Total is > 0) UpdateBar.Value = 100.0 * p.Done / p.Total.Value;
+            UpdateStatus.Text = p.Total is > 0 && p.Done >= p.Total
+                ? Loc.T("Verificando a assinatura e instalando...")
+                : p.Total is > 0
+                    ? Loc.F("Atualizando... {0:F0} de {1:F0} MB", p.Done / MB, p.Total / MB)
+                    : Loc.F("Atualizando... {0:F0} MB", p.Done / MB);
+        });
+        await Task.Run(() => _updater.InstallAsync(release, Environment.ProcessPath!, progress));
     }
 
     private void CopyAddress()
