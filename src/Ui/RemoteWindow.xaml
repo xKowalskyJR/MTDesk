@@ -81,6 +81,11 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
+                <StackPanel x:Name="GameBadge" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
+                            Margin="10,0,0,0" Visibility="Collapsed" ToolTip="{ui:Tr 'Ctrl+Alt+G liga ou desliga o modo jogo.'}">
+                    <Ellipse Width="8" Height="8" Fill="LimeGreen" Margin="0,1,7,0" />
+                    <TextBlock Text="{ui:Tr 'Modo Jogo'}" Foreground="{DynamicResource Muted}" />
+                </StackPanel>
             </DockPanel>
         </Border>
 

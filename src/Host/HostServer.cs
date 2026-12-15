@@ -290,16 +290,17 @@ public sealed class HostServer : IDisposable
             bool reported = false;
             int streak = 0;
             byte shape = 255;
-            while (!stop.Token.WaitHandle.WaitOne(50))
+            while (!stop.Token.WaitHandle.WaitOne(25))
             {
                 // Quem controla vê o mesmo formato de cursor (seta, mãozinha, texto...) que está no computador remoto.
                 byte now = CursorShape();
                 if (now != 255 && now != shape) TrySend(Msg.CursorShape, [shape = now]);
 
-                bool hidden = GameCursor();
+                int level = GameCursor();
+                bool hidden = level > 0;
                 streak = hidden == reported ? 0 : streak + 1;
-                // Para ligar, tem que ficar assim por meio segundo; para desligar, 300 ms.
-                if (streak < (hidden ? 10 : 6)) continue;
+                // Cursor escondido e preso é inequívoco: liga em 50 ms. O resto (tela cheia) espera 250 ms; desligar leva 100 ms.
+                if (streak < (hidden ? (level == 2 ? 2 : 10) : 4)) continue;
                 reported = hidden;
                 streak = 0;
                 pacer.Game = hidden;
@@ -649,22 +650,23 @@ public sealed class HostServer : IDisposable
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetClipCursor(out WindowRect rect);
 
     // Cursor escondido e preso, ou janela em tela cheia sem moldura com o cursor escondido ou preso: é assim que os jogos pedem só o movimento do mouse.
-    private static bool GameCursor()
+    // 0: não é jogo; 1: janela em tela cheia com o cursor escondido ou preso; 2: cursor escondido e preso.
+    private static int GameCursor()
     {
         var info = new CursorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorInfo>() };
-        if (!GetCursorInfo(ref info)) return false;
+        if (!GetCursorInfo(ref info)) return 0;
         bool hidden = (info.Flags & 1) == 0;
         var all = System.Windows.Forms.SystemInformation.VirtualScreen;
         bool clipped = GetClipCursor(out var clip) && (clip.Right - clip.Left < all.Width || clip.Bottom - clip.Top < all.Height);
         // Cursor escondido e preso: o jogo pegou o mouse, mesmo em janela.
-        if (hidden && clipped) return true;
+        if (hidden && clipped) return 2;
         // Cursor visível mas preso a uma área menor que a tela: alguns jogos fazem isso em vez de esconder.
-        if (!hidden && !clipped) return false;
+        if (!hidden && !clipped) return 0;
         var window = GetForegroundWindow();
-        if (window == IntPtr.Zero || (GetWindowLong(window, -16) & 0xC00000) == 0xC00000) return false;
+        if (window == IntPtr.Zero || (GetWindowLong(window, -16) & 0xC00000) == 0xC00000) return 0;
         var monitor = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };
-        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref monitor) || !GetWindowRect(window, out var rect)) return false;
-        return rect.Left <= monitor.Left && rect.Top <= monitor.Top && rect.Right >= monitor.Right && rect.Bottom >= monitor.Bottom;
+        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref monitor) || !GetWindowRect(window, out var rect)) return 0;
+        return rect.Left <= monitor.Left && rect.Top <= monitor.Top && rect.Right >= monitor.Right && rect.Bottom >= monitor.Bottom ? 1 : 0;
     }
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]

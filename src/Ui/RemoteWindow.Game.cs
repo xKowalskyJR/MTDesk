@@ -51,6 +51,7 @@ public partial class RemoteWindow
         if (on && !automatic) _declined = false;
         if (on && (_connection is null || Surface.ActualWidth < 2)) return;
         _game = on;
+        GameBadge.Visibility = on ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
         foreach (var button in _buttons) SendButton(button, false, _last);
         _buttons.Clear();
         _connection?.Send(Msg.MouseMode, [(byte)(on ? 1 : 0)]);
@@ -60,15 +61,12 @@ public partial class RemoteWindow
             Surface.CaptureMouse();
             Confine();
             Recenter();
-            ShowTransfer(GameToast, 100, "");
-            HideTransferLater(3000);
         }
         else
         {
             Surface.Cursor = _shape;
             Surface.ReleaseMouseCapture();
             ClipCursor(IntPtr.Zero);
-            if (TransferTitle.Text == GameToast) Transfer.Visibility = System.Windows.Visibility.Collapsed;
         }
     }
 
@@ -106,7 +104,6 @@ public partial class RemoteWindow
         _connection?.Send(Msg.MouseDelta, data);
     }
 
-    private string GameToast => Loc.T("Modo jogo ligado. Ctrl+Alt+G para sair.");
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] private struct NativePoint { public int X, Y; }
 

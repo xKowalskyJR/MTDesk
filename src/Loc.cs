@@ -69,6 +69,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Transmissão"] = "Streaming",
         ["Auto"] = "Auto",
         ["Modo Jogo"] = "Game Mode",
+        ["Ctrl+Alt+G liga ou desliga o modo jogo."] = "Ctrl+Alt+G turns game mode on or off.",
         ["Clássica"] = "Classic",
         ["Vídeo H.264 com a placa de vídeo: menos atraso e mais quadros. Bom para jogos."] = "H.264 video using the graphics card: less delay and more frames. Good for games.",
         ["Imagens JPEG só do que mudou. Funciona em qualquer PC."] = "JPEG images of what changed only. Works on any PC.",
