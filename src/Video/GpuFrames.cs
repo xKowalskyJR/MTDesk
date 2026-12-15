@@ -14,6 +14,29 @@ internal sealed class GpuFrames : IDisposable
     private int _stagingWidth, _stagingHeight;
 
     public IntPtr Manager => _manager;
+    public IntPtr Device => _device;
+    public IntPtr Context => _context;
+
+    // A textura (e a posição dela) onde o decodificador deixou o quadro. Quem chama devolve a textura com Release.
+    public IntPtr Texture(IntPtr sample, out uint index)
+    {
+        IntPtr buffer = IntPtr.Zero, dxgi = IntPtr.Zero;
+        try
+        {
+            Mf.Check(Mf.Method<GetBuffer>(sample, 40)(sample, 0, out buffer));
+            var id = DxgiBufferId;
+            Mf.Check(Marshal.QueryInterface(buffer, ref id, out dxgi));
+            var textureId = TextureId;
+            Mf.Check(Mf.Method<GetResource>(dxgi, 3)(dxgi, ref textureId, out var resource));
+            Mf.Check(Mf.Method<GetSubresource>(dxgi, 4)(dxgi, out index));
+            return resource;
+        }
+        finally
+        {
+            Mf.Release(ref dxgi);
+            Mf.Release(ref buffer);
+        }
+    }
 
     public static GpuFrames Create()
     {

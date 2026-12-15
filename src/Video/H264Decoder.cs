@@ -14,12 +14,44 @@ public sealed class H264Decoder : IDisposable
     private byte[] _nv12 = [];
     private long _time;
     private GpuFrames? _gpu;
+    private GpuDisplay? _display;
+    private bool _presented;
     private readonly byte[]?[] _images = new byte[4][];
     private int _slot;
     private long _inputTicks, _outputTicks, _readTicks, _convertTicks, _decoded;
 
     // Falso depois que a placa de vídeo falha uma vez: daí em diante só o processador decodifica.
     public static bool UseGpu { get; set; } = true;
+
+    // Falso depois que mostrar direto pela placa falha uma vez: daí em diante a imagem passa pela memória.
+    public static bool UseDisplay { get; set; } = true;
+
+    // Verdadeiro quando os quadros vão direto da placa para a tela, sem passar pelo processador.
+    public bool Displaying => _display is not null;
+    public IntPtr Surface => _display?.Surface ?? IntPtr.Zero;
+
+    public bool EnableDisplay()
+    {
+        if (_gpu is null || !UseDisplay) return false;
+        try
+        {
+            _display = new GpuDisplay(_gpu);
+            return true;
+        }
+        catch (Exception e) when (e is COMException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
+        {
+            UseDisplay = false;
+            return false;
+        }
+    }
+
+    // Decodifica e já deixa o quadro na textura da tela. Verdadeiro se saiu um quadro novo.
+    public bool DecodeToDisplay(byte[] stream, int width, int height)
+    {
+        _presented = false;
+        Decode(stream, width, height);
+        return _presented;
+    }
 
     public string Kind => _gpu is null ? "processador" : "placa de vídeo";
 
@@ -117,7 +149,7 @@ public sealed class H264Decoder : IDisposable
     {
         long frames = Math.Max(1, Interlocked.Exchange(ref _decoded, 0));
         double ms = 1000.0 / Stopwatch.Frequency / frames;
-        string text = $"{(_gpu is null ? "proc." : "placa")} {Interlocked.Exchange(ref _inputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _outputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _readTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _convertTicks, 0) * ms:F1} ms";
+        string text = $"{(_gpu is null ? "proc." : _display is null ? "placa" : "placa direto")} {Interlocked.Exchange(ref _inputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _outputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _readTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _convertTicks, 0) * ms:F1} ms";
         return text;
     }
 
@@ -181,6 +213,20 @@ public sealed class H264Decoder : IDisposable
             {
                 var sample = buffer.Sample;
                 if (sample == IntPtr.Zero) continue;
+                if (_display is not null)
+                {
+                    try
+                    {
+                        var texture = _gpu.Texture(sample, out uint slice);
+                        try { _display.Show(texture, slice, width, height); }
+                        finally { Mf.Release(ref texture); }
+                    }
+                    finally { Mf.Release(ref sample); }
+                    _readTicks += Stopwatch.GetTimestamp() - started;
+                    _decoded++;
+                    _presented = true;
+                    continue;
+                }
                 try
                 {
                     if (_nv12.Length != Yuv.Nv12Size(_codedWidth, _codedHeight)) _nv12 = new byte[Yuv.Nv12Size(_codedWidth, _codedHeight)];
@@ -209,6 +255,8 @@ public sealed class H264Decoder : IDisposable
         Mf.Release(ref outputBuffer);
         Mf.Release(ref outputSample);
         Mf.Release(ref transform);
+        _display?.Dispose();
+        _display = null;
         _gpu?.Dispose();
         _gpu = null;
     }

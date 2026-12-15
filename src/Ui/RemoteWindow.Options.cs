@@ -39,6 +39,7 @@ public partial class RemoteWindow
         Choices(FpsList, "fps", _options.Fps, v => _options with { Fps = v },
             (15, "15"), (30, "30"), (60, "60"), (StreamOptions.UnlimitedFps, Loc.T("Ilimitado")));
         FitChoices();
+        ColorChoices();
 
         CursorCheck.IsChecked = _options.RemoteCursor;
         CursorCheck.Click += (_, _) => Change(_options with { RemoteCursor = CursorCheck.IsChecked == true });
@@ -140,6 +141,31 @@ public partial class RemoteWindow
             FitList.Children.Add(button);
         }
         ApplyFit();
+    }
+
+    private static readonly (double Saturation, double Contrast)[] Colors = [(1, 1), (1.25, 1.06), (1.5, 1.12)];
+
+    private void ColorChoices()
+    {
+        foreach (var (value, text) in new[] { ((byte)0, Loc.T("Normal")), ((byte)1, Loc.T("Vívida")), ((byte)2, Loc.T("Intensa")) })
+        {
+            var button = Pill("color", text, value == _saved.Color);
+            button.ToolTip = Loc.T("Realça as cores da imagem remota, só neste computador.");
+            button.Click += (_, _) =>
+            {
+                _saved.Color = value;
+                SaveOptions();
+                ApplyColor();
+            };
+            ColorList.Children.Add(button);
+        }
+        ApplyColor();
+    }
+
+    private void ApplyColor()
+    {
+        var (saturation, contrast) = Colors[Math.Min((int)_saved.Color, Colors.Length - 1)];
+        Screen.Effect = _saved.Color == 0 ? null : ColorEffect.Create(saturation, contrast);
     }
 
     private void ApplyFit()
@@ -316,6 +342,7 @@ public sealed class ViewerOptions
     public bool Overlay { get; set; }
     public bool OverlayInline { get; set; }
     public byte Transmission { get; set; }
+    public byte Color { get; set; }
 
     public StreamOptions Apply(StreamOptions options) =>
         options with { Quality = Quality, Fps = Fps, Scale = Scale, RemoteCursor = RemoteCursor, Audio = Audio };
