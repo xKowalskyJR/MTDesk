@@ -656,6 +656,7 @@
     <Style x:Key="DeviceCard" TargetType="ListBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource Text}" />
         <Setter Property="Margin" Value="8" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">

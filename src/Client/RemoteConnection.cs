@@ -35,6 +35,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
 
     public event Action<byte[]>? FrameReceived;
     public event Action<byte[]>? VideoReceived;
+    public event Action<byte[]>? WallpaperReceived;
     public event Action<bool>? VideoModeReceived;
     public event Action<string>? StatusReceived;
     public event Action<string>? ScreensReceived;
@@ -190,6 +191,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
                 }
                 else if (type == Msg.Frame) FrameReceived?.Invoke(payload);
                 else if (type == Msg.VideoFrame) VideoReceived?.Invoke(payload);
+                else if (type == Msg.Wallpaper && payload.Length <= 2_000_000) WallpaperReceived?.Invoke(payload);
                 else if (type == Msg.UdpOffer && payload.Length == 2 + UdpWire.KeySize) StartUdp(payload);
                 else if (type == Msg.VideoMode && payload.Length == 1) VideoModeReceived?.Invoke(payload[0] == 1);
                 else if (type == Msg.Status) StatusReceived?.Invoke(Encoding.UTF8.GetString(payload));

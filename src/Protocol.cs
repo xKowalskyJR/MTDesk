@@ -47,6 +47,7 @@ public enum Msg : byte
     VideoMode = 45,
     KeyRequest = 46,
     UdpOffer = 47,
+    Wallpaper = 48,
 }
 
 // Estado da tela preta, avisado a quem está controlando.

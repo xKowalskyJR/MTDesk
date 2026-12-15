@@ -54,6 +54,7 @@ public sealed class DeviceRow(Device device) : INotifyPropertyChanged
 
 public partial class MainWindow
 {
+    private static readonly TimeSpan ReconnectLimit = TimeSpan.FromSeconds(30);
     private const string DeviceHint = "Clique na imagem de um computador para conectar.";
 
     private readonly ObservableCollection<DeviceRow> _rows = new();
@@ -206,7 +207,8 @@ public partial class MainWindow
         _reconnect?.Cancel();
         var cancel = _reconnect = new CancellationTokenSource();
         Hint.Text = Loc.F("Conexão perdida com {0}. Tentando reconectar...", row.Name);
-        for (int attempt = 0; attempt < 300 && !cancel.IsCancellationRequested && !_closed; attempt++)
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        while (elapsed.Elapsed < ReconnectLimit && !cancel.IsCancellationRequested && !_closed)
         {
             try { await Task.Delay(3000, cancel.Token); }
             catch (OperationCanceledException) { return; }

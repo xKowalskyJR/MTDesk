@@ -240,6 +240,12 @@ public sealed class HostServer : IDisposable
             catch (Exception e) when (e is IOException or ObjectDisposedException or InvalidOperationException) { }
         }
 
+        // O papel de parede vai para o cartão deste computador na lista de quem controla.
+        Task.Run(() =>
+        {
+            if (Wallpaper.Load() is { } picture) TrySend(Msg.Wallpaper, picture);
+        });
+
         var cover = new SessionPrivacy(state => TrySend(Msg.Privacy, [(byte)state]), text => Log?.Invoke(text));
         if (Privacy) cover.Show();
         else Send(Msg.Privacy, [(byte)PrivacyState.Off]);

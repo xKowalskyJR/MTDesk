@@ -25,6 +25,7 @@ public partial class RemoteWindow : Window
     private (ushort X, ushort Y) _last;
     private IntPtr _handle;
     private WriteableBitmap? _canvas;
+    private volatile bool _wallpaperSaved;
 
     // Com que chave guardar a última imagem, para o cartão do computador.
     public string? PreviewKey { get; set; }
@@ -76,7 +77,7 @@ public partial class RemoteWindow : Window
         {
             _ended = true;
             ComponentDispatcher.ThreadPreprocessMessage -= OnKeyboard;
-            if (PreviewKey is not null && CurrentFrame() is { } last) Previews.Save(PreviewKey, last);
+            if (PreviewKey is not null && !_wallpaperSaved && CurrentFrame() is { } last) Previews.Save(PreviewKey, last);
             ReleaseAll();
             StopSound();
             _sending?.Cancel();

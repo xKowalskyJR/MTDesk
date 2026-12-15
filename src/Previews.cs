@@ -33,6 +33,21 @@ public static class Previews
         }
     }
 
+    // Imagem já pronta em JPEG, como o papel de parede que o outro computador manda.
+    public static void SaveJpeg(string address, byte[] jpeg)
+    {
+        try
+        {
+            var path = PathOf(address);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, ProtectedData.Protect(jpeg, null, DataProtectionScope.CurrentUser));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or CryptographicException)
+        {
+            Log.Write($"prévia não salva: {e.Message}");
+        }
+    }
+
     public static ImageSource? Load(string address)
     {
         try

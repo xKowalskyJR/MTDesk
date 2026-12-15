@@ -77,6 +77,12 @@ public partial class RemoteWindow
     {
         connection.ScreensReceived += list => Dispatcher.BeginInvoke(() => ShowScreens(list));
         connection.SoundReceived += OnSound;
+        connection.WallpaperReceived += picture =>
+        {
+            if (PreviewKey is null) return;
+            Previews.SaveJpeg(PreviewKey, picture);
+            _wallpaperSaved = true;
+        };
         connection.FeaturesReceived += features => Dispatcher.BeginInvoke(() => ShowFeatures(features));
         connection.PrivacyReceived += state => Dispatcher.BeginInvoke(() => ShowPrivacy(state));
         connection.ClipboardReceived += data => _clipboard?.Set(data);
