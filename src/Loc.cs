@@ -58,6 +58,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Copiar IP"] = "Copy IP",
         ["Senha (mínimo {0} caracteres)"] = "Password (at least {0} characters)",
         ["Permitir acesso"] = "Allow access",
+        ["Conectando..."] = "Connecting...",
         ["Porta"] = "Port",
         ["Porta inválida"] = "Invalid port",
         ["Use um número de 1 a 65535."] = "Use a number from 1 to 65535.",

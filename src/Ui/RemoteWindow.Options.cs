@@ -68,12 +68,16 @@ public partial class RemoteWindow
         DisconnectButton.Click += (_, _) => Close();
         PrivacyButton.Click += (_, _) => TogglePrivacy();
 
-        _connection.ScreensReceived += list => Dispatcher.BeginInvoke(() => ShowScreens(list));
-        _connection.SoundReceived += OnSound;
-        _connection.FeaturesReceived += features => Dispatcher.BeginInvoke(() => ShowFeatures(features));
-        _connection.PrivacyReceived += state => Dispatcher.BeginInvoke(() => ShowPrivacy(state));
-        _connection.ClipboardReceived += data => _clipboard?.Set(data);
         ShowFeatures(HostFeatures.None);
+    }
+
+    private void ListenOptions(Client.RemoteConnection connection)
+    {
+        connection.ScreensReceived += list => Dispatcher.BeginInvoke(() => ShowScreens(list));
+        connection.SoundReceived += OnSound;
+        connection.FeaturesReceived += features => Dispatcher.BeginInvoke(() => ShowFeatures(features));
+        connection.PrivacyReceived += state => Dispatcher.BeginInvoke(() => ShowPrivacy(state));
+        connection.ClipboardReceived += data => _clipboard?.Set(data);
     }
 
     // As opções só valem depois que o outro PC manda a lista de telas.
@@ -202,14 +206,14 @@ public partial class RemoteWindow
         if (wanted == (_clipboard is not null)) return;
         if (wanted)
         {
-            _clipboard = new ClipboardSync(Dispatcher, data => _connection.Send(Msg.Clipboard, data));
+            _clipboard = new ClipboardSync(Dispatcher, data => _connection?.Send(Msg.Clipboard, data));
         }
         else
         {
             _clipboard!.Dispose();
             _clipboard = null;
         }
-        _connection.Send(Msg.ClipboardSync, [(byte)(wanted ? 1 : 0)]);
+        _connection?.Send(Msg.ClipboardSync, [(byte)(wanted ? 1 : 0)]);
     }
 
     private void TogglePrivacy()
@@ -223,7 +227,7 @@ public partial class RemoteWindow
                 return;
         }
         PrivacyButton.IsEnabled = false; // até o outro PC responder
-        _connection.Send(Msg.SetPrivacy, [(byte)(enable ? 1 : 0)]);
+        _connection?.Send(Msg.SetPrivacy, [(byte)(enable ? 1 : 0)]);
     }
 
     private void ShowPrivacy(PrivacyState state)
@@ -261,7 +265,7 @@ public partial class RemoteWindow
     private void Change(StreamOptions options)
     {
         _options = options;
-        _connection.Send(Msg.Options, options.ToBytes());
+        _connection?.Send(Msg.Options, options.ToBytes());
         if (!options.Audio) StopSound();
         _saved.Take(options);
         SaveOptions();

@@ -150,7 +150,27 @@
                 <Image x:Name="Screen" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                        RenderOptions.BitmapScalingMode="LowQuality" />
             </ScrollViewer>
-            <TextBlock x:Name="Waiting" Text="{ui:Tr 'Aguardando a tela...'}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <StackPanel x:Name="Waiting" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <Ellipse Width="48" Height="48" Stroke="#3A3F4B" StrokeThickness="4" Margin="0,0,0,0" />
+                <Ellipse x:Name="Spinner" Width="48" Height="48" Margin="0,-48,0,0" Stroke="{DynamicResource Accent}" StrokeThickness="4"
+                         StrokeDashArray="7 5.5" StrokeDashCap="Round" RenderTransformOrigin="0.5,0.5">
+                    <Ellipse.RenderTransform>
+                        <RotateTransform />
+                    </Ellipse.RenderTransform>
+                    <Ellipse.Triggers>
+                        <EventTrigger RoutedEvent="Loaded">
+                            <BeginStoryboard>
+                                <Storyboard RepeatBehavior="Forever">
+                                    <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)"
+                                                     From="0" To="360" Duration="0:0:1.1" />
+                                </Storyboard>
+                            </BeginStoryboard>
+                        </EventTrigger>
+                    </Ellipse.Triggers>
+                </Ellipse>
+                <TextBlock x:Name="WaitingText" Text="{ui:Tr 'Conectando...'}" Foreground="#C9CDD6" FontSize="15"
+                           HorizontalAlignment="Center" Margin="0,18,0,0" />
+            </StackPanel>
             <Border x:Name="Banner" Style="{StaticResource Card}" Padding="14,8" HorizontalAlignment="Center"
                     VerticalAlignment="Top" Margin="0,14,0,0" Visibility="Collapsed" IsHitTestVisible="False">
                 <TextBlock x:Name="BannerText" />

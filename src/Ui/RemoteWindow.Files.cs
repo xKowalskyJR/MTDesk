@@ -19,7 +19,6 @@ public partial class RemoteWindow
 
     private void InitializeFiles()
     {
-        _sender = new FileSender(_connection);
         InitializeReceiving();
         FilesButton.Click += (_, _) => PickFiles();
         ShotButton.Click += (_, _) => SaveScreenshot();
@@ -70,7 +69,7 @@ public partial class RemoteWindow
 
     private async void SendFiles(string[] paths)
     {
-        if (paths.Length == 0) return;
+        if (paths.Length == 0 || _sender is null) return;
         if (!_features.HasFlag(HostFeatures.Extras))
         {
             Dialog.Info(this, Loc.T("Atualização necessária"), Loc.T("Atualize o MTDesk no computador remoto para enviar arquivos."));

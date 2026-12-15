@@ -15,7 +15,9 @@ public partial class RemoteWindow : Window
     private const int WM_KEYDOWN = 0x100, WM_KEYUP = 0x101, WM_SYSKEYDOWN = 0x104, WM_SYSKEYUP = 0x105;
     private const int WM_MOUSEHWHEEL = 0x20E;
 
-    private readonly RemoteConnection _connection;
+    // Só existe depois que o outro PC aceita; até lá a janela mostra "Conectando...".
+    private RemoteConnection? _connection;
+    private bool _ended;
     private readonly string _title;
     private readonly HashSet<(ushort Vk, ushort Scan, bool Extended)> _keys = new();
     private readonly HashSet<MouseButtons> _buttons = new();
@@ -26,24 +28,18 @@ public partial class RemoteWindow : Window
     // Com que chave guardar a última imagem, para o cartão do computador.
     public string? PreviewKey { get; set; }
 
-    public RemoteWindow(RemoteConnection connection, string name)
+    // A conexão falhou: quem abriu a janela fecha e mostra o motivo.
+    public event Action<string>? ConnectionFailed;
+
+    public RemoteWindow(Task<RemoteConnection> pending, string name)
     {
-        _connection = connection;
         _title = $"MTDesk - {name}";
         InitializeComponent();
         Title = _title;
         DeviceName.Text = name;
         InitializeOptions();
         InitializeFiles();
-
-        connection.FrameReceived += OnFrame;
-        connection.StatusReceived += text => Dispatcher.BeginInvoke(() => ShowBanner(text));
-        connection.Closed += reason => Dispatcher.BeginInvoke(() =>
-        {
-            if (!IsLoaded) return;
-            Dialog.Info(this, Loc.T("Conexão encerrada"), reason);
-            Close();
-        });
+        Loaded += async (_, _) => await AttachAsync(pending);
 
         // A área de rolagem marca os eventos como tratados, por isso o "true".
         Surface.AddHandler(MouseMoveEvent, new MouseEventHandler(OnMove), true);
@@ -63,11 +59,11 @@ public partial class RemoteWindow : Window
             ApplyFit();
             ComponentDispatcher.ThreadPreprocessMessage += OnKeyboard;
         };
-        ContentRendered += (_, _) => _connection.Start();
         SizeChanged += (_, e) => ShowLabels(e.NewSize.Width >= 1120);
         Deactivated += (_, _) => ReleaseAll();
         Closed += (_, _) =>
         {
+            _ended = true;
             ComponentDispatcher.ThreadPreprocessMessage -= OnKeyboard;
             if (PreviewKey is not null && _canvas is not null) Previews.Save(PreviewKey, _canvas);
             ReleaseAll();
@@ -75,8 +71,43 @@ public partial class RemoteWindow : Window
             _sending?.Cancel();
             _clipboard?.Dispose();
             _clipboard = null;
-            _connection.Dispose();
+            _connection?.Dispose();
         };
+    }
+
+    private async Task AttachAsync(Task<RemoteConnection> pending)
+    {
+        RemoteConnection connection;
+        try
+        {
+            connection = await pending;
+        }
+        catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or InvalidDataException or ArgumentException)
+        {
+            if (!_ended) ConnectionFailed?.Invoke(e.Message);
+            return;
+        }
+        // A janela foi fechada enquanto conectava.
+        if (_ended)
+        {
+            connection.Dispose();
+            return;
+        }
+
+        _connection = connection;
+        _sender = new FileSender(connection);
+        WaitingText.Text = Loc.T("Aguardando a tela...");
+        connection.FrameReceived += OnFrame;
+        connection.StatusReceived += text => Dispatcher.BeginInvoke(() => ShowBanner(text));
+        connection.Closed += reason => Dispatcher.BeginInvoke(() =>
+        {
+            if (!IsLoaded) return;
+            Dialog.Info(this, Loc.T("Conexão encerrada"), reason);
+            Close();
+        });
+        ListenOptions(connection);
+        ListenReceiving(connection);
+        connection.Start();
     }
 
     // Em janela estreita ou com a ampliação do Windows alta, a barra fica só com os ícones.
@@ -101,7 +132,7 @@ public partial class RemoteWindow : Window
         try { (size, pieces) = Decode(data); }
         catch (Exception e) when (e is AggregateException or IOException or NotSupportedException or ArgumentException)
         {
-            _connection.Send(Msg.FrameAck);
+            _connection?.Send(Msg.FrameAck);
             return;
         }
 
@@ -116,7 +147,7 @@ public partial class RemoteWindow : Window
             foreach (var (area, pixels) in pieces)
                 if (area.X + area.Width <= _canvas.PixelWidth && area.Y + area.Height <= _canvas.PixelHeight)
                     _canvas.WritePixels(area, pixels, area.Width * 4, 0);
-            _connection.Send(Msg.FrameAck);
+            _connection?.Send(Msg.FrameAck);
         });
     }
 
@@ -196,7 +227,7 @@ public partial class RemoteWindow : Window
         var data = new byte[4];
         Put(data, 0, p.X);
         Put(data, 2, p.Y);
-        _connection.Send(Msg.MouseMove, data);
+        _connection?.Send(Msg.MouseMove, data);
     }
 
     private void OnDown(object sender, MouseButtonEventArgs e)
@@ -247,7 +278,7 @@ public partial class RemoteWindow : Window
         Put(data, 2, key.Scan);
         data[4] = (byte)(key.Extended ? 1 : 0);
         data[5] = (byte)(down ? 1 : 0);
-        _connection.Send(Msg.Key, data);
+        _connection?.Send(Msg.Key, data);
     }
 
     private void SendButton(MouseButtons button, bool down, (ushort X, ushort Y) p)
@@ -257,7 +288,7 @@ public partial class RemoteWindow : Window
         data[4] = (byte)(down ? 1 : 0);
         Put(data, 5, p.X);
         Put(data, 7, p.Y);
-        _connection.Send(Msg.MouseButton, data);
+        _connection?.Send(Msg.MouseButton, data);
     }
 
     private void SendWheel(Point location, int delta, bool horizontal)
@@ -268,7 +299,7 @@ public partial class RemoteWindow : Window
         data[2] = (byte)(horizontal ? 1 : 0);
         Put(data, 3, p.X);
         Put(data, 5, p.Y);
-        _connection.Send(Msg.MouseWheel, data);
+        _connection?.Send(Msg.MouseWheel, data);
     }
 
     private static void Put(byte[] data, int offset, ushort value) =>

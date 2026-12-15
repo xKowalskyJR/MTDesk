@@ -16,8 +16,6 @@ public partial class RemoteWindow
 
     private void InitializeReceiving()
     {
-        _connection.FileOffered += (total, count, name) => Dispatcher.BeginInvoke(() => AskToReceive(total, count, name));
-        _connection.FilePartReceived += OnFilePart;
         Closed += (_, _) =>
         {
             lock (_receiving)
@@ -28,13 +26,19 @@ public partial class RemoteWindow
         };
     }
 
+    private void ListenReceiving(Client.RemoteConnection connection)
+    {
+        connection.FileOffered += (total, count, name) => Dispatcher.BeginInvoke(() => AskToReceive(total, count, name));
+        connection.FilePartReceived += OnFilePart;
+    }
+
     private void RequestDragOut()
     {
         if (!_features.HasFlag(HostFeatures.SendsFiles)) return;
         var data = new byte[4];
         Put(data, 0, _last.X);
         Put(data, 2, _last.Y);
-        _connection.Send(Msg.DragOut, data);
+        _connection?.Send(Msg.DragOut, data);
     }
 
     private void AskToReceive(long total, int count, string name)
@@ -57,7 +61,7 @@ public partial class RemoteWindow
             }
             ShowTransfer(Loc.T("Recebendo..."), 0, "");
         }
-        _connection.Send(Msg.FileAccept, [(byte)(accept ? 1 : 0)]);
+        _connection?.Send(Msg.FileAccept, [(byte)(accept ? 1 : 0)]);
     }
 
     private void StopReceiving(string title)
@@ -67,7 +71,7 @@ public partial class RemoteWindow
             _receiver?.Dispose();
             _receiver = null;
         }
-        _connection.Send(Msg.FileAccept, [0]);
+        _connection?.Send(Msg.FileAccept, [0]);
         ShowTransfer(title, 0, "");
         HideTransferLater();
     }
@@ -98,7 +102,7 @@ public partial class RemoteWindow
                 case Msg.FileEnd:
                     var (saved, text) = _receiver.End();
                     if (saved) _receivedFiles++; else _failedFiles++;
-                    _connection.Send(Msg.FileResult, [(byte)(saved ? 1 : 0), .. System.Text.Encoding.UTF8.GetBytes(text)]);
+                    _connection?.Send(Msg.FileResult, [(byte)(saved ? 1 : 0), .. System.Text.Encoding.UTF8.GetBytes(text)]);
                     break;
                 case Msg.FileDone:
                     _receiver.Dispose();

@@ -209,30 +209,24 @@ public partial class MainWindow
             return;
         }
 
+        // A tela remota abre já, com "Conectando...", e fecha sozinha se a conexão falhar.
         _connecting = true;
-        DeviceList.IsEnabled = false;
-        Hint.Text = Loc.F("Conectando em {0}...", row.Name);
-        try
+        var pending = RemoteConnection.ConnectAsync(row.Device.Address, row.Device.Port, password);
+        var remote = new RemoteWindow(pending, row.Name)
         {
-            var connection = await RemoteConnection.ConnectAsync(row.Device.Address, row.Device.Port, password);
-            var remote = new RemoteWindow(connection, row.Name)
-            {
-                PreviewKey = row.Address,
-                SendWhenReady = sendFiles,
-                ReceiveFolder = _settings.ReceiveFolder,
-            };
-            remote.Closed += (_, _) => row.ReloadPreview();
-            OpenRemote(remote);
-        }
-        catch (Exception e) when (e is IOException or SocketException or InvalidDataException or ArgumentException)
+            PreviewKey = row.Address,
+            SendWhenReady = sendFiles,
+            ReceiveFolder = _settings.ReceiveFolder,
+        };
+        remote.ConnectionFailed += message =>
         {
-            Warn(e.Message);
-        }
-        finally
-        {
-            _connecting = false;
-            DeviceList.IsEnabled = true;
-            Hint.Text = Loc.T(DeviceHint);
-        }
+            remote.Close();
+            Warn(message);
+        };
+        remote.Closed += (_, _) => row.ReloadPreview();
+        OpenRemote(remote);
+        try { await pending; }
+        catch (Exception e) when (e is IOException or SocketException or InvalidDataException or ArgumentException) { }
+        finally { _connecting = false; }
     }
 }
