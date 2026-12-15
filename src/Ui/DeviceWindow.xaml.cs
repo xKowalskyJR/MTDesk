@@ -16,8 +16,30 @@ public partial class DeviceWindow : Window
             AddressInput.Text = device.Address;
             PasswordInput.Password = Storage.Unprotect(device.ProtectedPassword);
         }
+        Heading.Text = Title;
         SaveButton.Click += (_, _) => Confirm();
+        TestButton.Click += async (_, _) => await TestAsync();
         Loaded += (_, _) => NameInput.Focus();
+    }
+
+    // Só vê se a porta responde; a senha não é enviada.
+    private async Task TestAsync()
+    {
+        var address = AddressInput.Text.Trim();
+        if (address.Length == 0 || !int.TryParse(PortInput.Text, out int port) || port is < 1 or > 65535)
+        {
+            TestResult.Foreground = System.Windows.Media.Brushes.Orange;
+            TestResult.Text = Loc.T("Informe o endereço e a porta.");
+            return;
+        }
+        TestButton.IsEnabled = false;
+        TestResult.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
+        TestResult.Text = Loc.T("Testando...");
+        var status = await DeviceProbe.CheckAsync(address, port);
+        bool online = status == DeviceStatus.Online;
+        TestResult.Foreground = online ? System.Windows.Media.Brushes.LimeGreen : System.Windows.Media.Brushes.IndianRed;
+        TestResult.Text = Loc.T(online ? "O computador respondeu." : "Sem resposta.");
+        TestButton.IsEnabled = true;
     }
 
     public void CopyTo(Device device)

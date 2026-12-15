@@ -4,8 +4,10 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using MTDesk.Host;
 
@@ -69,6 +71,7 @@ public partial class MainWindow : Window
         StartupCheck.Click += async (_, _) => await OnStartupChangedAsync();
         CopyButton.Click += (_, _) => CopyAddress();
         GenerateButton.Click += async (_, _) => await GeneratePasswordAsync();
+        KickButton.Click += (_, _) => _server?.DisconnectSession();
         PortInput.Text = _settings.Port.ToString();
         PortInput.LostFocus += (_, _) => ApplyPort();
         ShowReceiveFolder();
@@ -118,7 +121,17 @@ public partial class MainWindow : Window
             ApplyStartup(true); // atualiza o caminho caso o .exe tenha mudado de lugar
             await StartServerAsync(quiet: _autostart);
         }
-        await CheckForUpdatesAsync(manual: false);
+        // Aberto com o Windows a rede pode demorar a subir: tenta de novo até conseguir.
+        if (!await CheckForUpdatesAsync(manual: false) && _autostart) await RetryUpdatesAsync();
+    }
+
+    private async Task RetryUpdatesAsync()
+    {
+        for (int attempt = 0; attempt < 30 && !_closed; attempt++)
+        {
+            await Task.Delay(TimeSpan.FromMinutes(attempt < 5 ? 1 : 10));
+            if (_closed || await CheckForUpdatesAsync(manual: false)) return;
+        }
     }
 
     // Janela iniciada minimizada não dispara ContentRendered.
@@ -132,6 +145,7 @@ public partial class MainWindow : Window
     {
         foreach (var other in new UIElement[] { DevicesPage, HostPage, SettingsPage, LogPage })
             other.Visibility = other == page ? Visibility.Visible : Visibility.Collapsed;
+        if (page == HostPage) RefreshHostSummary();
     }
 
     private void InitializeAppearance()
@@ -169,6 +183,43 @@ public partial class MainWindow : Window
         AllowButton.Content = Loc.T(on ? "Desativar acesso" : "Permitir acesso");
         StatusText.Text = Loc.T(on ? "Aguardando conexão" : "Acesso desligado");
         StatusDot.Fill = on ? Brushes.LimeGreen : Brushes.Gray;
+        UpdateHostHero();
+    }
+
+    // Cartão de status no alto de "Este computador".
+    private void UpdateHostHero()
+    {
+        bool on = _server is not null;
+        HeroDot.Fill = _visitor is not null ? Brushes.Orange : on ? Brushes.LimeGreen : Brushes.Gray;
+        HeroTitle.Text = Loc.T(_visitor is not null ? "Acesso remoto em uso" : on ? "Acesso ligado" : "Acesso desligado");
+        HeroText.Text = _visitor is not null ? Loc.F("{0} está conectado agora.", _visitor)
+            : on ? Loc.T("Aguardando conexão. O outro computador usa o endereço e a senha abaixo.")
+            : Loc.T("Enquanto estiver desligado, ninguém consegue se conectar a este computador.");
+        KickButton.Visibility = _visitor is not null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RefreshHostSummary()
+    {
+        PortText.Text = Loc.F("Porta {0}", _settings.Port);
+        SummaryList.Children.Clear();
+        void Row(string label, string value, bool on)
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
+            var state = new StackPanel { Orientation = Orientation.Horizontal };
+            state.Children.Add(new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 1, 8, 0), Fill = on ? Brushes.LimeGreen : Brushes.Gray });
+            state.Children.Add(new TextBlock { Text = value });
+            DockPanel.SetDock(state, Dock.Right);
+            row.Children.Add(state);
+            row.Children.Add(new TextBlock { Text = label, Foreground = (Brush)FindResource("Muted") });
+            SummaryList.Children.Add(row);
+        }
+        string network = _settings.Network is { } mode ? Network.Name(mode) : Loc.T("Nenhuma rede escolhida");
+        Row(Loc.T("Rede"), network, _settings.Network is not null);
+        Row(Loc.T("Porta"), _settings.Port.ToString(), true);
+        Row(Loc.T("Iniciar com o Windows"), Loc.T(_settings.StartWithWindows ? "Ligado" : "Desligado"), _settings.StartWithWindows);
+        Row(Loc.T("Modo administrador"), Loc.T(AdminMode.Active ? "Ligado" : "Desligado"), AdminMode.Active);
+        bool privacy = AdminMode.Active && _settings.PrivacyScreen;
+        Row(Loc.T("Tela preta"), Loc.T(privacy ? "Ligado" : "Desligado"), privacy);
     }
 
     private async Task<bool> ChooseNetworkAsync()
@@ -476,13 +527,13 @@ public partial class MainWindow : Window
     }
 
 
-    private async Task CheckForUpdatesAsync(bool manual)
+    private async Task<bool> CheckForUpdatesAsync(bool manual)
     {
-        if (_updating) return;
+        if (_updating) return true;
         if (!_updater.IsConfigured)
         {
             if (manual) Dialog.Info(this, Loc.T("Sem atualização automática"), Loc.T("Esta compilação não tem um repositório configurado."));
-            return;
+            return true;
         }
 
         _updating = true;
@@ -496,7 +547,7 @@ public partial class MainWindow : Window
             {
                 ShowChecking(false);
                 if (manual) Dialog.Info(this, Loc.T("Nenhuma atualização disponível"), Loc.F("Você está usando a versão mais recente ({0}).", Updater.CurrentVersion));
-                return;
+                return true;
             }
 
             // Clicou no cartão: instala ali mesmo. Iniciado junto com o Windows não há ninguém para responder,
@@ -504,23 +555,25 @@ public partial class MainWindow : Window
             if (manual) await InstallInCardAsync(release);
             else if (_autostart)
             {
-                if (_server?.HasSession == true) return;
+                if (_server?.HasSession == true) return false; // tenta de novo mais tarde
                 await Task.Run(() => _updater.InstallAsync(release, Environment.ProcessPath!));
             }
             else
             {
                 ShowChecking(false);
                 BringUp();
-                if (new UpdateWindow(_updater, release) { Owner = this }.ShowDialog() != true) return;
+                if (new UpdateWindow(_updater, release) { Owner = this }.ShowDialog() != true) return true;
             }
 
             StopServer();
             Updater.Restart(_autostart);
+            return true;
         }
         catch (Exception e) when (Updater.IsExpected(e))
         {
             if (manual) Dialog.Warn(this, Loc.T("Não foi possível verificar atualizações"), e.Message);
             else AddLog(Loc.F("Não foi possível verificar atualizações: {0}", e.Message));
+            return false;
         }
         finally
         {

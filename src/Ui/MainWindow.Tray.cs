@@ -55,6 +55,7 @@ public partial class MainWindow
     private void ShowVisitor(IPAddress? address)
     {
         _visitor = address;
+        UpdateHostHero();
         UpdateTrayIcon();
     }
 
