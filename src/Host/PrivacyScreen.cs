@@ -262,7 +262,6 @@ public sealed class SessionPrivacy(Action<PrivacyState> report, Action<string> l
                 {
                     _cover?.Dispose();
                     _cover = null;
-                    if (AdminMode.Active) PrivacyScreen.Remove();
                     log(Loc.T("Tela preta desligada remotamente."));
                     report(PrivacyState.Off);
                 }

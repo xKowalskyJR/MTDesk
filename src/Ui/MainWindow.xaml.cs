@@ -68,6 +68,7 @@ public partial class MainWindow : Window
         NetworkButton.Click += async (_, _) => await ChooseNetworkAsync();
         StartupCheck.Click += async (_, _) => await OnStartupChangedAsync();
         CopyButton.Click += (_, _) => CopyAddress();
+        GenerateButton.Click += async (_, _) => await GeneratePasswordAsync();
         UpdateButton.Click += async (_, _) => await CheckForUpdatesAsync(manual: true);
 
         _networkTimer.Tick += async (_, _) => await RefreshNetworkAsync();
@@ -159,7 +160,7 @@ public partial class MainWindow : Window
 
     private void ShowServerState(bool on)
     {
-        PasswordInput.IsEnabled = NetworkButton.IsEnabled = !on;
+        PasswordInput.IsEnabled = NetworkButton.IsEnabled = GenerateButton.IsEnabled = !on;
         AllowButton.Content = Loc.T(on ? "Desativar acesso" : "Permitir acesso");
         StatusText.Text = Loc.T(on ? "Aguardando conexão" : "Acesso desligado");
         StatusDot.Fill = on ? Brushes.LimeGreen : Brushes.Gray;
@@ -215,6 +216,22 @@ public partial class MainWindow : Window
         NetworkText.Text = Loc.F(address is null ? "{0}: rede não encontrada" : "Endereço deste computador na rede {0}", Network.Name(mode));
         AddressText.Text = address?.ToString() ?? "-";
         CopyButton.IsEnabled = address is not null;
+    }
+
+    // Letras e números sem os que se confundem (0/O, 1/l/I), para dar para digitar no outro PC.
+    private async Task GeneratePasswordAsync()
+    {
+        const string alphabet = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+        var password = System.Security.Cryptography.RandomNumberGenerator.GetString(alphabet, 16);
+        PasswordInput.Password = password;
+        try { System.Windows.Clipboard.SetText(password); }
+        catch (System.Runtime.InteropServices.COMException) { }
+        var text = GenerateButton.Content;
+        GenerateButton.Content = Loc.T("Senha nova copiada");
+        GenerateButton.IsEnabled = false;
+        await Task.Delay(2000);
+        GenerateButton.Content = text;
+        GenerateButton.IsEnabled = _server is null;
     }
 
     private async Task OnStartupChangedAsync()
@@ -376,6 +393,8 @@ public partial class MainWindow : Window
         }
 
         string password = PasswordInput.Password;
+        // A senha guardada para o início com o Windows acompanha a que está valendo agora.
+        if (_settings.StartWithWindows && Storage.Unprotect(_settings.ProtectedPassword) != password) RememberHost();
         IPAddress.TryParse(_settings.CustomAddress, out var custom);
         _starting = true;
         AllowButton.IsEnabled = false;
@@ -393,13 +412,6 @@ public partial class MainWindow : Window
             });
             server.SessionEnded += () => Dispatcher.BeginInvoke(() => ShowVisitor(null));
             server.Privacy = AdminMode.Active && _settings.PrivacyScreen;
-            server.PrivacyChanged += on => Dispatcher.BeginInvoke(() =>
-            {
-                // Mudado por quem está controlando: a caixa e a configuração acompanham.
-                _settings.PrivacyScreen = on;
-                PrivacyCheck.IsChecked = on;
-                SaveSettings();
-            });
             server.Start();
             _server = server;
         }

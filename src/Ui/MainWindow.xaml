@@ -152,6 +152,7 @@
                         <Border Style="{StaticResource Divider}" />
                         <TextBlock x:Name="PasswordCaption" Style="{StaticResource Caption}" />
                         <PasswordBox x:Name="PasswordInput" MaxWidth="360" HorizontalAlignment="Left" Width="360" />
+                        <Button x:Name="GenerateButton" Content="{ui:Tr 'Gerar senha forte e copiar'}" HorizontalAlignment="Left" Margin="0,8,0,0" />
                         <Button x:Name="AllowButton" Style="{StaticResource Primary}" Padding="28,11" Margin="0,20,0,0"
                                 HorizontalAlignment="Left" />
                     </StackPanel>

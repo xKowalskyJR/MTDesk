@@ -58,6 +58,8 @@ public sealed class Loc : INotifyPropertyChanged
         ["Copiar IP"] = "Copy IP",
         ["Senha (mínimo {0} caracteres)"] = "Password (at least {0} characters)",
         ["Permitir acesso"] = "Allow access",
+        ["Gerar senha forte e copiar"] = "Generate strong password and copy",
+        ["Senha nova copiada"] = "New password copied",
         ["Desativar acesso"] = "Stop access",
         ["Aguardando conexão"] = "Waiting for a connection",
         ["Acesso desligado"] = "Access off",

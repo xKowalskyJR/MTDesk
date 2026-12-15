@@ -35,7 +35,6 @@ public sealed class HostServer : IDisposable
     // Onde salvar os arquivos recebidos; sem valor, a área de trabalho.
     public string? FilesFolder { get; set; }
 
-    public event Action<bool>? PrivacyChanged;
     public event Action<IPAddress>? SessionStarted;
     public event Action? SessionEnded;
     public event Action<string>? Log;
@@ -291,9 +290,7 @@ public sealed class HostServer : IDisposable
                         // Assinar a janela leva alguns segundos; a sessão não pode parar para isso.
                         Task.Run(() =>
                         {
-                            if (!cover.Toggle(wanted)) return;
-                            Privacy = wanted;
-                            PrivacyChanged?.Invoke(wanted);
+                            cover.Toggle(wanted); // vale só para esta sessão; a configuração do PC não muda
                         });
                         break;
                     case Msg.DragOut when p.Length == 4:

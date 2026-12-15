@@ -162,6 +162,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException or InvalidDataException)
         {
             _closed.Cancel();
+            _outgoing.CompleteAdding(); // sem isto a thread de envio e o socket ficam abertos até fechar a janela
             if (!_disposed) Closed?.Invoke(Loc.T("A conexão foi perdida ou encerrada pelo computador remoto."));
         }
     }
