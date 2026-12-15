@@ -92,7 +92,8 @@ public partial class RemoteWindow
                 if (_decoder is null || _decoderWidth != width || _decoderHeight != height)
                 {
                     _decoder?.Dispose();
-                    _decoder = new H264Decoder(width, height);
+                    _decoder = H264Decoder.Create(width, height);
+                    Log.Write($"decodificador H.264: {_decoder.Kind}");
                     (_decoderWidth, _decoderHeight) = (width, height);
                 }
                 image = _decoder.Decode(data[5..], width, height);
@@ -100,6 +101,13 @@ public partial class RemoteWindow
         }
         catch (Exception e) when (e is COMException or InvalidOperationException or ArgumentException or DllNotFoundException)
         {
+            lock (_decoderLock)
+            {
+                // Se a placa de vídeo falhou, o próximo decodificador usa o processador.
+                if (_decoder?.Kind == "placa de vídeo") H264Decoder.UseGpu = false;
+                _decoder?.Dispose();
+                _decoder = null;
+            }
             _connection?.Send(Msg.FrameAck);
             if (++_decodeFailures >= MaxDecodeFailures)
             {

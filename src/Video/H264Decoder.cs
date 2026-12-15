@@ -12,8 +12,29 @@ public sealed class H264Decoder : IDisposable
     private IntPtr _inputSample, _inputBuffer, _outputSample, _outputBuffer;
     private byte[] _nv12 = [];
     private long _time;
+    private GpuFrames? _gpu;
 
-    public H264Decoder(int width, int height)
+    // Falso depois que a placa de vídeo falha uma vez: daí em diante só o processador decodifica.
+    public static bool UseGpu { get; set; } = true;
+
+    public string Kind => _gpu is null ? "processador" : "placa de vídeo";
+
+    public static H264Decoder Create(int width, int height)
+    {
+        if (UseGpu)
+        {
+            try { return new H264Decoder(width, height, true); }
+            catch (Exception e) when (e is COMException or InvalidOperationException or DllNotFoundException or EntryPointNotFoundException)
+            {
+                UseGpu = false;
+            }
+        }
+        return new H264Decoder(width, height, false);
+    }
+
+    public H264Decoder(int width, int height) : this(width, height, false) { }
+
+    private H264Decoder(int width, int height, bool gpu)
     {
         Mf.Start();
         _codedWidth = Yuv.Align(width);
@@ -28,6 +49,7 @@ public sealed class H264Decoder : IDisposable
                 catch (COMException) { }
                 finally { Mf.Release(ref attributes); }
             }
+            if (gpu) UseGpuDecoding();
 
             var input = Mf.CreateType(Mf.H264, _codedWidth, _codedHeight, 60);
             try { Mf.Check(Mf.Method<Mf.SetTypeCall>(_transform, 15)(_transform, 0, input, 0)); }
@@ -43,6 +65,13 @@ public sealed class H264Decoder : IDisposable
             Dispose();
             throw;
         }
+    }
+
+    // Entrega ao decodificador o dispositivo Direct3D: ele passa a decodificar na placa de vídeo.
+    private void UseGpuDecoding()
+    {
+        _gpu = GpuFrames.Create();
+        Mf.Check(Mf.Method<Mf.MessageCall>(_transform, 23)(_transform, 2, (UIntPtr)(nuint)(nint)_gpu.Manager));
     }
 
     // Escolhe a saída em NV12 entre as que o decodificador oferece.
@@ -65,6 +94,11 @@ public sealed class H264Decoder : IDisposable
         }
 
         Mf.Check(Mf.Method<Mf.GetOutputInfoCall>(_transform, 7)(_transform, 0, out var info));
+        if (_gpu is not null)
+        {
+            if ((info.Flags & 0x100) == 0) throw new InvalidOperationException("O decodificador não entrega quadros da placa de vídeo.");
+            return;
+        }
         int size = (int)Math.Max(info.Size, (uint)Yuv.Nv12Size(_codedWidth, _codedHeight));
         if (_outputSample != IntPtr.Zero)
         {
@@ -100,8 +134,8 @@ public sealed class H264Decoder : IDisposable
         byte[]? image = null;
         while (true)
         {
-            Mf.Clear(_outputBuffer);
-            var buffer = new Mf.OutputBuffer { Sample = _outputSample };
+            if (_gpu is null) Mf.Clear(_outputBuffer);
+            var buffer = new Mf.OutputBuffer { Sample = _gpu is null ? _outputSample : IntPtr.Zero };
             int result = Mf.Method<Mf.ProcessOutputCall>(_transform, 25)(_transform, 0, 1, ref buffer, out _);
             if (buffer.Events != IntPtr.Zero) Marshal.Release(buffer.Events);
             if (result == Mf.NeedMoreInput) return image;
@@ -112,8 +146,22 @@ public sealed class H264Decoder : IDisposable
             }
             Mf.Check(result);
 
-            _nv12 = Mf.Read(_outputSample);
-            if (_nv12.Length < Yuv.Nv12Size(_codedWidth, _codedHeight)) continue;
+            if (_gpu is null)
+            {
+                _nv12 = Mf.Read(_outputSample);
+                if (_nv12.Length < Yuv.Nv12Size(_codedWidth, _codedHeight)) continue;
+            }
+            else
+            {
+                var sample = buffer.Sample;
+                if (sample == IntPtr.Zero) continue;
+                try
+                {
+                    if (_nv12.Length != Yuv.Nv12Size(_codedWidth, _codedHeight)) _nv12 = new byte[Yuv.Nv12Size(_codedWidth, _codedHeight)];
+                    _gpu.Read(sample, _nv12, _codedWidth, _codedHeight);
+                }
+                finally { Mf.Release(ref sample); }
+            }
             image = new byte[width * height * 4];
             Yuv.ToBgra(_nv12, _codedWidth, _codedHeight, image, width, height);
         }
@@ -131,5 +179,7 @@ public sealed class H264Decoder : IDisposable
         Mf.Release(ref outputBuffer);
         Mf.Release(ref outputSample);
         Mf.Release(ref transform);
+        _gpu?.Dispose();
+        _gpu = null;
     }
 }
