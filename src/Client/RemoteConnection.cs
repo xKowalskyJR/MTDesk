@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
@@ -16,6 +17,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
     private readonly SemaphoreSlim _bulk = new(4);
     private readonly CancellationTokenSource _closed = new();
     private System.Threading.Timer? _ping;
+    private volatile UdpVideoClient? _udp;
     private volatile bool _disposed;
     private bool _started;
     private long _received, _sent, _pingAt;
@@ -26,6 +28,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
     public long BytesReceived => Interlocked.Read(ref _received);
     public long BytesSent => Interlocked.Read(ref _sent);
     public TimeSpan Elapsed => DateTime.Now - _startedAt;
+    public string VideoTransport => _udp?.Receiving == true ? "UDP" : "TCP";
     public string Security => $"{_stream.SslProtocol}, {_stream.NegotiatedCipherSuite}";
     public string RemoteEndpoint => _client.Client.RemoteEndPoint?.ToString() ?? "";
     public string LocalEndpoint => _client.Client.LocalEndPoint?.ToString() ?? "";
@@ -149,6 +152,11 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
     public void Send(Msg type, byte[]? payload = null)
     {
         if (_disposed) return;
+        if (type == Msg.FrameAck && UdpVideoClient.Delivering && _udp is { } udp)
+        {
+            udp.AckCurrent();
+            return;
+        }
         try { _outgoing.Add((type, payload ?? [])); }
         catch (InvalidOperationException) { }
     }
@@ -176,6 +184,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
                 }
                 else if (type == Msg.Frame) FrameReceived?.Invoke(payload);
                 else if (type == Msg.VideoFrame) VideoReceived?.Invoke(payload);
+                else if (type == Msg.UdpOffer && payload.Length == 2 + UdpWire.KeySize) StartUdp(payload);
                 else if (type == Msg.VideoMode && payload.Length == 1) VideoModeReceived?.Invoke(payload[0] == 1);
                 else if (type == Msg.Status) StatusReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Screens) ScreensReceived?.Invoke(Encoding.UTF8.GetString(payload));
@@ -199,6 +208,22 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
             _closed.Cancel();
             _outgoing.CompleteAdding(); // sem isto a thread de envio e o socket ficam abertos até fechar a janela
             if (!_disposed) Closed?.Invoke(Loc.T("A conexão foi perdida ou encerrada pelo computador remoto."));
+        }
+    }
+
+    // O vídeo passa a vir por UDP assim que o outro computador confirmar que recebe; antes disso continua no TCP.
+    private void StartUdp(byte[] offer)
+    {
+        if (_udp is not null || _client.Client.RemoteEndPoint is not IPEndPoint remote) return;
+        try
+        {
+            int port = BinaryPrimitives.ReadUInt16LittleEndian(offer);
+            _udp = new UdpVideoClient(new IPEndPoint(remote.Address, port), offer[2..],
+                data => VideoReceived?.Invoke(data), size => Interlocked.Add(ref _received, size), Log.Write);
+        }
+        catch (Exception e) when (e is SocketException or ArgumentException or System.Security.Cryptography.CryptographicException)
+        {
+            Log.Write($"UDP indisponível: {e.Message}");
         }
     }
 
@@ -238,6 +263,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         {
             _client.Close();
             _closed.Cancel();
+            _udp?.Dispose();
         }
     }
 
@@ -254,6 +280,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         if (_disposed) return;
         _disposed = true;
         _ping?.Dispose();
+        _udp?.Dispose();
         _outgoing.CompleteAdding();
         if (!_started) _client.Close(); // sem as threads, ninguém mais fecharia o socket
     }

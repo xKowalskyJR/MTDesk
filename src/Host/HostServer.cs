@@ -27,6 +27,8 @@ public sealed class HostServer : IDisposable
     private readonly object _sync = new();
     private readonly HashSet<TcpClient> _clients = new();
     private TcpClient? _session;
+    private UdpHost? _udp;
+    private readonly int _port;
     private volatile bool _stopped;
 
     // Vale a partir da próxima conexão. Quem está controlando também pode mudar.
@@ -47,6 +49,7 @@ public sealed class HostServer : IDisposable
     public HostServer(int port, string password, Func<IPAddress, IPAddress, bool> isAllowed)
     {
         _isAllowed = isAllowed;
+        _port = port;
         _certificateHash = _certificate.GetCertHash(HashAlgorithmName.SHA256);
         _key = Protocol.DeriveKey(password, _salt);
         _listener = new TcpListener(IPAddress.Any, port);
@@ -55,6 +58,8 @@ public sealed class HostServer : IDisposable
     public void Start()
     {
         _listener.Start();
+        try { _udp = new UdpHost(_port); }
+        catch (SocketException e) { Log?.Invoke($"UDP indisponível: {e.Message}"); }
         new Thread(AcceptLoop) { IsBackground = true, Name = "accept" }.Start();
     }
 
@@ -67,6 +72,7 @@ public sealed class HostServer : IDisposable
     {
         _stopped = true;
         _listener.Stop();
+        _udp?.Dispose();
         lock (_sync)
             foreach (var client in _clients) client.Close();
         _certificate.Dispose();
@@ -256,6 +262,18 @@ public sealed class HostServer : IDisposable
             Log?.Invoke(Loc.F("O vídeo H.264 falhou ({0}). Voltando para JPEG.", reason));
             TrySend(Msg.VideoMode, [0]);
         }
+        // O vídeo H.264 vai por UDP quando o outro lado confirma que recebe; senão segue pelo TCP.
+        UdpSession? datagrams = null;
+        if (_udp is not null && Video.H264Encoder.Supported && client.Client.RemoteEndPoint is IPEndPoint peer)
+        {
+            datagrams = _udp.Open(peer.Address,
+                () => { pacer.Acked(); if (credits.CurrentCount < LinkPacer.FramesInFlight) credits.Release(); },
+                () => Volatile.Write(ref keyRequested, 1));
+            byte[] offer = new byte[2 + UdpWire.KeySize];
+            BinaryPrimitives.WriteUInt16LittleEndian(offer, (ushort)_udp.Port);
+            datagrams.Key.CopyTo(offer, 2);
+            Send(Msg.UdpOffer, offer);
+        }
         var pulse = new VideoPulse();
         void StartVideo()
         {
@@ -263,7 +281,7 @@ public sealed class HostServer : IDisposable
             var token = (videoStop = CancellationTokenSource.CreateLinkedTokenSource(stop.Token)).Token;
             var mine = pulse = new VideoPulse();
             video = new Thread(() => VideoLoop(client, Send, credits, pacer, () => Volatile.Read(ref options), token, mine,
-                () => Volatile.Read(ref videoMode) == 1, () => Interlocked.Exchange(ref keyRequested, 0) == 1, VideoFailed))
+                () => Volatile.Read(ref videoMode) == 1, () => Interlocked.Exchange(ref keyRequested, 0) == 1, VideoFailed, datagrams))
             { IsBackground = true, Name = "video" };
             video.Start();
         }
@@ -445,6 +463,7 @@ public sealed class HostServer : IDisposable
             input.ReleaseAll();
             // Nada aqui pode esperar para sempre: senão a sessão nunca termina e o PC fica "ocupado".
             video?.Join(2000);
+            if (datagrams is not null) _udp?.Close(datagrams);
             sound.Join(1000); // o driver de áudio não pode segurar o fim da sessão
         }
     }
@@ -467,8 +486,10 @@ public sealed class HostServer : IDisposable
 
     private void VideoLoop(TcpClient client, SendMessage send, SemaphoreSlim credits, LinkPacer pacer,
         Func<StreamOptions> options,
-        CancellationToken stop, VideoPulse pulse, Func<bool> useVideo, Func<bool> takeKeyRequest, Action<string> videoFailed)
+        CancellationToken stop, VideoPulse pulse, Func<bool> useVideo, Func<bool> takeKeyRequest, Action<string> videoFailed,
+        UdpSession? datagrams)
     {
+        bool wasUdp = false;
         using var capture = new ScreenCapture();
         using var stream = new VideoStream();
         bool wasVideo = false, loggedVideo = false;
@@ -535,7 +556,15 @@ public sealed class HostServer : IDisposable
                     {
                         try
                         {
-                            frame = stream.Next(capture, current, quality, takeKeyRequest());
+                            // Ao trocar de TCP para UDP (ou ao contrário) quem assiste precisa de um quadro completo.
+                            bool viaUdp = datagrams?.Active == true;
+                            bool switched = viaUdp != wasUdp;
+                            if (switched)
+                            {
+                                wasUdp = viaUdp;
+                                Log?.Invoke(Loc.T(viaUdp ? "Vídeo por UDP." : "Vídeo por TCP."));
+                            }
+                            frame = stream.Next(capture, current, quality, takeKeyRequest() || switched);
                             if (frame is not null && !loggedVideo)
                             {
                                 loggedVideo = true;
@@ -577,7 +606,8 @@ public sealed class HostServer : IDisposable
                 else
                 {
                     pacer.Sent();
-                    send(video ? Msg.VideoFrame : Msg.Frame, frame);
+                    if (video && wasUdp && datagrams is { Active: true }) datagrams.SendFrame(frame);
+                    else send(video ? Msg.VideoFrame : Msg.Frame, frame);
                     frames++;
                     if (!video) blurry |= quality < current.Quality;
                     still.Restart();

@@ -25,7 +25,7 @@ public partial class RemoteWindow
     private static readonly string[] DiagRows =
     [
         "Latência", "Variação (jitter)", "Mínima e máxima", "Quadros por segundo", "Taxa recebida", "Taxa enviada",
-        "Tamanho médio do quadro", "Decodificação", "Decodificador", "Resolução remota", "Ajuste escolhido", "Segurança",
+        "Tamanho médio do quadro", "Decodificação", "Decodificador", "Transporte do vídeo", "Resolução remota", "Ajuste escolhido", "Segurança",
         "Endereço remoto", "Tempo conectado", "Total recebido", "Total enviado",
     ];
 
@@ -170,6 +170,7 @@ public partial class RemoteWindow
         Set("Tamanho médio do quadro", $"{_frameKb:F0} KB");
         Set("Decodificação", $"{_decodeMs:F1} ms");
         Set("Decodificador", _videoOn ? _decoder?.Report() ?? "-" : "-");
+        Set("Transporte do vídeo", _videoOn ? connection?.VideoTransport ?? "-" : "-");
         Set("Resolução remota", _canvas is null ? "-" : $"{_canvas.PixelWidth} x {_canvas.PixelHeight}");
         Set("Ajuste escolhido", $"{(_options.Quality == StreamOptions.Automatic ? Loc.T("Automática") : _options.Quality + "%")} · {_options.Scale}% · {FpsText} fps");
         Set("Segurança", connection?.Security ?? "-");
