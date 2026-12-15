@@ -118,7 +118,11 @@ public partial class RemoteWindow
     private static Brush LatencyColor(double ms) => double.IsNaN(ms) ? Brushes.Gray : ms < 40 ? Good : ms < 100 ? Medium : Bad;
 
     // A tela só manda quadros quando algo muda; com a tela quase parada, poucos quadros é normal e não deve alarmar.
-    private Brush FpsColor() => _receiveMbps < 2 ? Good : _fps >= _options.Fps * 0.85 ? Good : _fps >= _options.Fps * 0.5 ? Medium : Bad;
+    // Sem limite, a meta é a da tela: 60 quadros.
+    private int FpsGoal => _options.Fps == StreamOptions.UnlimitedFps ? 60 : _options.Fps;
+    private string FpsText => _options.Fps == StreamOptions.UnlimitedFps ? Loc.T("ilimitado") : _options.Fps.ToString();
+
+    private Brush FpsColor() => _receiveMbps < 2 ? Good : _fps >= FpsGoal * 0.85 ? Good : _fps >= FpsGoal * 0.5 ? Medium : Bad;
 
     private void UpdateOverlay()
     {
@@ -160,14 +164,14 @@ public partial class RemoteWindow
             Set("Variação (jitter)", "-");
             Set("Mínima e máxima", "-");
         }
-        Set("Quadros por segundo", $"{_fps:F0} / {_options.Fps}", FpsColor());
+        Set("Quadros por segundo", $"{_fps:F0} / {FpsText}", FpsColor());
         Set("Taxa recebida", $"{_receiveMbps:F2} Mbps");
         Set("Taxa enviada", $"{_sendMbps:F2} Mbps");
         Set("Tamanho médio do quadro", $"{_frameKb:F0} KB");
         Set("Decodificação", $"{_decodeMs:F1} ms");
         Set("Decodificador", _videoOn ? _decoder?.Report() ?? "-" : "-");
         Set("Resolução remota", _canvas is null ? "-" : $"{_canvas.PixelWidth} x {_canvas.PixelHeight}");
-        Set("Ajuste escolhido", $"{(_options.Quality == StreamOptions.Automatic ? Loc.T("Automática") : _options.Quality + "%")} · {_options.Scale}% · {_options.Fps} fps");
+        Set("Ajuste escolhido", $"{(_options.Quality == StreamOptions.Automatic ? Loc.T("Automática") : _options.Quality + "%")} · {_options.Scale}% · {FpsText} fps");
         Set("Segurança", connection?.Security ?? "-");
         Set("Endereço remoto", connection?.RemoteEndpoint ?? "-");
         Set("Tempo conectado", connection is null ? "-" : connection.Elapsed.ToString(@"hh\:mm\:ss"));

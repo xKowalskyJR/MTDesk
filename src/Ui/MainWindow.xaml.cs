@@ -67,7 +67,7 @@ public partial class MainWindow : Window
             if (_server is not null) StopServer();
             else if (_settings.Network is not null || await ChooseNetworkAsync()) await StartServerAsync(quiet: false);
         };
-        NetworkButton.Click += async (_, _) => await ChooseNetworkAsync();
+        NetworkButton.Click += async (_, _) => await ChangeNetworkAsync();
         StartupCheck.Click += async (_, _) => await OnStartupChangedAsync();
         CopyButton.Click += (_, _) => CopyAddress();
         GenerateButton.Click += async (_, _) => await GeneratePasswordAsync();
@@ -197,7 +197,7 @@ public partial class MainWindow : Window
 
     private void ShowServerState(bool on)
     {
-        PasswordInput.IsEnabled = NetworkButton.IsEnabled = GenerateButton.IsEnabled = !on;
+        PasswordInput.IsEnabled = GenerateButton.IsEnabled = !on;
         AllowButton.Content = Loc.T(on ? "Desativar acesso" : "Permitir acesso");
         StatusText.Text = Loc.T(on ? "Aguardando conexão" : "Acesso desligado");
         StatusDot.Fill = on ? Brushes.LimeGreen : Brushes.Gray;
@@ -249,7 +249,8 @@ public partial class MainWindow : Window
             Log.Step("procurando redes");
             var addresses = await Task.Run(Network.Scan);
             Log.Step("escolha de rede");
-            var dialog = new NetworkWindow(_settings.Network, _settings.CustomAddress, addresses) { Owner = this };
+            var dialog = new NetworkWindow(_settings.Network, _settings.CustomAddress, addresses,
+                _rows.Select(r => (r.Name, r.Address)).ToList(), running: _server is not null) { Owner = this };
             if (dialog.ShowDialog() != true) return false;
             _settings.Network = dialog.Mode;
             _settings.CustomAddress = dialog.Mode == NetworkMode.Custom ? dialog.CustomAddress : "";
@@ -259,6 +260,16 @@ public partial class MainWindow : Window
             return true;
         }
         finally { _choosing = false; }
+    }
+
+    // Com o acesso ligado, trocar a rede reinicia o servidor sozinho: quem estava conectado cai e volta pela rede nova.
+    private async Task ChangeNetworkAsync()
+    {
+        var before = (_settings.Network, _settings.CustomAddress);
+        bool running = _server is not null;
+        if (!await ChooseNetworkAsync() || !running || (_settings.Network, _settings.CustomAddress) == before) return;
+        StopServer();
+        await StartServerAsync(quiet: false);
     }
 
     private async Task RefreshNetworkAsync()

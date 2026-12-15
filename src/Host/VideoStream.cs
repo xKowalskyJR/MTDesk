@@ -36,6 +36,9 @@ public sealed class VideoStream : IDisposable
     private StreamOptions? _wanted;
     private Prepared? _result;
     private bool _pending, _exit;
+    // O próximo quadro só começa a ser capturado perto da hora de usá-lo, senão ele chega pronto e fica esperando, mais velho.
+    private double _delay, _prepMin = 6;
+    private long _entered;
 
     public string Kind => _encoder?.Kind ?? "";
 
@@ -48,6 +51,7 @@ public sealed class VideoStream : IDisposable
 
     public byte[]? Next(ScreenCapture capture, StreamOptions options, byte quality, bool forceKey)
     {
+        _entered = System.Diagnostics.Stopwatch.GetTimestamp();
         Prepared? prepared = null;
         if (_pending)
         {
@@ -63,6 +67,8 @@ public sealed class VideoStream : IDisposable
             if (prepared.Changed) _repeats = Refinements;
             else if (_repeats > 0) _repeats--;
             // O quadro seguinte já começa a ser capturado enquanto este é codificado.
+            double elapsed = (System.Diagnostics.Stopwatch.GetTimestamp() - _entered) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            _delay = Math.Max(0, 1000.0 / options.Fps - elapsed - _prepMin * 1.3 - 1);
             Request(capture, options, wait: false);
             if (prepared.Nv12 is null) return null;
             Prepare(prepared.Size, quality, options);
@@ -91,7 +97,7 @@ public sealed class VideoStream : IDisposable
 
     private void Prepare(Size size, byte quality, StreamOptions options)
     {
-        int fps = Math.Min((int)options.Fps, 60);
+        int fps = Math.Min((int)options.Fps, 120);
         if (_encoder is null || _width != size.Width || _height != size.Height || _fps != fps)
         {
             _encoder?.Dispose();
@@ -123,6 +129,7 @@ public sealed class VideoStream : IDisposable
         }
         _capture = capture;
         _wanted = options;
+        if (wait) _delay = 0;
         _pending = true;
         _start.Release();
         return wait ? Receive() : null!;
@@ -142,12 +149,17 @@ public sealed class VideoStream : IDisposable
 
     private void Work()
     {
+        using var pause = new PrecisePause();
         while (true)
         {
             _start.Wait();
             if (_exit) return;
+            pause.Wait(_delay, CancellationToken.None);
+            long started = System.Diagnostics.Stopwatch.GetTimestamp();
             try { _result = Grab(_capture!, _wanted!); }
             catch (Exception e) { _result = new Prepared { Error = e, Options = _wanted }; }
+            double took = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            _prepMin = took < _prepMin ? took : _prepMin + (took - _prepMin) * 0.02;
             _done.Release();
         }
     }

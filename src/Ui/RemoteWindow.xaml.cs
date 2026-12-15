@@ -219,12 +219,38 @@ public partial class RemoteWindow : Window
         }
         var key = ((ushort)message.wParam.ToInt64(), (ushort)((l >> 16) & 0xFF), (l & (1 << 24)) != 0);
         bool down = message.message is WM_KEYDOWN or WM_SYSKEYDOWN;
+        // Ctrl+Print Screen tira o print deste computador, com o diagnóstico e o resto; Print Screen sozinho vai para o outro.
+        if (key.Item1 == 0x2C && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            if (!down) CaptureLocalScreen();
+            handled = true;
+            return;
+        }
         // A tecla Print Screen só avisa que foi solta; o outro computador precisa do aperto também.
         if (!down && key.Item1 == 0x2C && !_keys.Contains(key)) SendKey(key, true);
         if (down) _keys.Add(key); else _keys.Remove(key);
         SendKey(key, down);
         handled = true;
     }
+
+    private void CaptureLocalScreen()
+    {
+        var area = System.Windows.Forms.SystemInformation.VirtualScreen;
+        using var bitmap = new System.Drawing.Bitmap(area.Width, area.Height);
+        using (var graphics = System.Drawing.Graphics.FromImage(bitmap))
+            graphics.CopyFromScreen(area.Location, System.Drawing.Point.Empty, area.Size);
+        var handle = bitmap.GetHbitmap();
+        try
+        {
+            var image = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(handle, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            System.Windows.Clipboard.SetImage(image);
+            ShowBanner(Loc.T("Print deste computador copiado. Cole com Ctrl+V."));
+        }
+        catch (System.Runtime.InteropServices.COMException) { }
+        finally { DeleteObject(handle); }
+    }
+
+    [System.Runtime.InteropServices.DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr obj);
 
     private IntPtr WindowMessages(IntPtr window, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {

@@ -37,7 +37,7 @@ public partial class RemoteWindow
         Choices(ScaleList, "scale", _options.Scale, v => _options with { Scale = v },
             (50, "50%"), (75, "75%"), (100, Loc.T("Original")));
         Choices(FpsList, "fps", _options.Fps, v => _options with { Fps = v },
-            (15, "15"), (30, "30"), (60, "60"));
+            (15, "15"), (30, "30"), (60, "60"), (StreamOptions.UnlimitedFps, Loc.T("Ilimitado")));
         FitChoices();
 
         CursorCheck.IsChecked = _options.RemoteCursor;

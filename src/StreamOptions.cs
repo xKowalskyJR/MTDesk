@@ -9,6 +9,9 @@ public sealed record StreamOptions(byte Quality, byte Fps, byte Scale, byte Scre
     // Qualidade 0 é o modo automático: o outro computador começa no teto e baixa conforme a demora da rede.
     public const byte Automatic = 0, AutomaticCeiling = 85;
 
+    // Sem limite: o vídeo sai na velocidade que o computador e a rede aguentarem.
+    public const byte UnlimitedFps = 255;
+
     public static readonly StreamOptions Default = new(65, 60, 100, PrimaryScreen, false, false);
 
     public byte[] ToBytes() => [Quality == Automatic ? AutomaticCeiling : Quality, Fps, Scale, Screen, (byte)(RemoteCursor ? 1 : 0), (byte)(Audio ? 1 : 0)];
