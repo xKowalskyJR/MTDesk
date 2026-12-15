@@ -46,9 +46,9 @@ public partial class RemoteWindow
             var data = Marshal.PtrToStructure<KeyboardHookData>(lParam);
             long message = wParam.ToInt64();
             bool down = message is 0x100 or 0x104, up = message is 0x101 or 0x105;
-            if (_game && down && data.Vk == 0x47 && (data.Flags & FlagAlt) != 0 && (GetAsyncKeyState((int)VK_CONTROL) & 0x8000) != 0)
+            if (down && data.Vk == 0x47 && (data.Flags & FlagAlt) != 0 && (GetAsyncKeyState((int)VK_CONTROL) & 0x8000) != 0)
             {
-                Dispatcher.BeginInvoke(() => SetGameMode(false));
+                Dispatcher.BeginInvoke(() => SetGameMode(!_game));
                 return 1;
             }
             if ((down || up) && (data.Flags & FlagInjected) == 0 && Reserved(data))

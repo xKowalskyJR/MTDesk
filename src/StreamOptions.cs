@@ -6,7 +6,7 @@ public sealed record StreamOptions(byte Quality, byte Fps, byte Scale, byte Scre
     public const byte PrimaryScreen = 255;
     public const int Size = 6;
 
-    public static readonly StreamOptions Default = new(65, 60, 100, PrimaryScreen, true, false);
+    public static readonly StreamOptions Default = new(65, 60, 100, PrimaryScreen, false, false);
 
     public byte[] ToBytes() => [Quality, Fps, Scale, Screen, (byte)(RemoteCursor ? 1 : 0), (byte)(Audio ? 1 : 0)];
 

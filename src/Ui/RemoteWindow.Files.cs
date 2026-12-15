@@ -16,12 +16,19 @@ public partial class RemoteWindow
     private bool _bannerShown;
     private long _sentBytes;
     private string _sendingName = "";
+    private string? _openPath;
 
     private void InitializeFiles()
     {
         InitializeReceiving();
         FilesButton.Click += (_, _) => PickFiles();
         ShotButton.Click += (_, _) => SaveScreenshot();
+        OpenFolderButton.Click += (_, _) =>
+        {
+            if (_openPath is null) return;
+            try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{_openPath}\""); }
+            catch (System.ComponentModel.Win32Exception) { }
+        };
         CancelTransfer.Click += (_, _) =>
         {
             if (_receiver is not null) StopReceiving(Loc.T("Recebimento cancelado"));
@@ -52,7 +59,11 @@ public partial class RemoteWindow
             var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
             encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(_canvas.Clone()));
             using (var file = File.Create(path)) encoder.Save(file);
-            ShowTransfer(Loc.F("Captura salva em {0}", path), 100, "");
+            ShowTransfer(Loc.T("Captura salva"), 100, path);
+            _openPath = path;
+            OpenFolderButton.Visibility = Visibility.Visible;
+            HideTransferLater(10000);
+            return;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -136,15 +147,18 @@ public partial class RemoteWindow
     private void ShowTransfer(string title, double percent, string detail)
     {
         Transfer.Visibility = Visibility.Visible;
+        OpenFolderButton.Visibility = Visibility.Collapsed;
         TransferTitle.Text = title;
         TransferBar.Value = percent;
         TransferText.Text = detail;
     }
 
-    private async void HideTransferLater()
+    private async void HideTransferLater(int milliseconds = 5000)
     {
-        await Task.Delay(5000);
-        if (_sending is null && _receiver is null) Transfer.Visibility = Visibility.Collapsed;
+        var shown = TransferText.Text;
+        await Task.Delay(milliseconds);
+        // Se outra mensagem tomou o lugar, ela cuida do próprio tempo.
+        if (_sending is null && _receiver is null && TransferText.Text == shown) Transfer.Visibility = Visibility.Collapsed;
     }
 
     private void ShowBanner(string? text)

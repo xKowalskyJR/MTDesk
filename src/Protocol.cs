@@ -42,6 +42,7 @@ public enum Msg : byte
     MouseDelta = 40,
     MouseMode = 41,
     GameCursor = 42,
+    CursorShape = 43,
 }
 
 // Estado da tela preta, avisado a quem está controlando.

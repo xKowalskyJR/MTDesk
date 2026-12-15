@@ -38,6 +38,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
     public event Action<HostFeatures>? FeaturesReceived;
     public event Action<byte[]>? ClipboardReceived;
     public event Action<bool>? GameCursorReceived;
+    public event Action<byte>? CursorShapeReceived;
     public event Action<bool, string>? FileResultReceived;
     public event Action<string>? Closed;
     // Arquivos vindos do outro computador; as partes chegam na thread de leitura, em ordem.
@@ -176,6 +177,7 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
                 else if (type == Msg.Screens) ScreensReceived?.Invoke(Encoding.UTF8.GetString(payload));
                 else if (type == Msg.Sound) SoundReceived?.Invoke(payload);
                 else if (type == Msg.Privacy && payload.Length == 1) PrivacyReceived?.Invoke((PrivacyState)payload[0]);
+                else if (type == Msg.CursorShape && payload.Length == 1) CursorShapeReceived?.Invoke(payload[0]);
                 else if (type == Msg.GameCursor && payload.Length == 1) GameCursorReceived?.Invoke(payload[0] != 0);
                 else if (type == Msg.Features && payload.Length >= 1) FeaturesReceived?.Invoke((HostFeatures)payload[0]);
                 else if (type == Msg.Clipboard && payload.Length <= Protocol.MaxClipboard) ClipboardReceived?.Invoke(payload);

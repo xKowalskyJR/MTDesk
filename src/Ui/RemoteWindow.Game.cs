@@ -11,6 +11,20 @@ public partial class RemoteWindow
     private bool _game;
     // O computador remoto estÃ¡ com o cursor escondido (jogo). Quem sai do modo Ã  mÃ£o sÃ³ volta quando o cursor reaparecer.
     private bool _hostHidden, _declined;
+    private System.Windows.Input.Cursor? _shape;
+
+    private static readonly System.Windows.Input.Cursor[] Shapes =
+    [
+        Cursors.Arrow, Cursors.IBeam, Cursors.Wait, Cursors.Cross, Cursors.UpArrow, Cursors.SizeNWSE, Cursors.SizeNESW,
+        Cursors.SizeWE, Cursors.SizeNS, Cursors.SizeAll, Cursors.No, Cursors.Hand, Cursors.AppStarting, Cursors.Help,
+    ];
+
+    private void ListenShape(RemoteConnection connection) => connection.CursorShapeReceived += index => Dispatcher.BeginInvoke(() =>
+    {
+        if (index >= Shapes.Length) return;
+        _shape = Shapes[index];
+        if (!_game) Surface.Cursor = _shape;
+    });
 
     private void ListenGame(RemoteConnection connection) => connection.GameCursorReceived += hidden => Dispatcher.BeginInvoke(() =>
     {
@@ -50,7 +64,7 @@ public partial class RemoteWindow
         }
         else
         {
-            Surface.Cursor = null;
+            Surface.Cursor = _shape;
             Surface.ReleaseMouseCapture();
             ClipCursor(IntPtr.Zero);
         }

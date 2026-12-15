@@ -280,15 +280,21 @@ public sealed class HostServer : IDisposable
         {
             bool reported = false;
             int streak = 0;
-            while (!stop.Token.WaitHandle.WaitOne(100))
+            byte shape = 255;
+            while (!stop.Token.WaitHandle.WaitOne(50))
             {
+                // Quem controla vê o mesmo formato de cursor (seta, mãozinha, texto...) que está no computador remoto.
+                byte now = CursorShape();
+                if (now != 255 && now != shape) TrySend(Msg.CursorShape, [shape = now]);
+
                 bool hidden = GameCursor();
                 streak = hidden == reported ? 0 : streak + 1;
-                // Para ligar, tem que ficar assim por 1 s; para desligar, 300 ms.
-                if (streak < (hidden ? 10 : 3)) continue;
+                // Para ligar, tem que ficar assim por meio segundo; para desligar, 300 ms.
+                if (streak < (hidden ? 10 : 6)) continue;
                 reported = hidden;
                 streak = 0;
                 pacer.Game = hidden;
+                Log?.Invoke(Loc.T(hidden ? "Jogo detectado: mouse em modo relativo." : "Jogo encerrado: mouse em modo normal."));
                 TrySend(Msg.GameCursor, [(byte)(hidden ? 1 : 0)]);
             }
         })
@@ -542,11 +548,33 @@ public sealed class HostServer : IDisposable
 
     private const int CaptureLimitMs = 8000;
 
-    // Cursor escondido numa janela em tela cheia sem moldura: é assim que os jogos pedem só o movimento do mouse.
+    private static readonly int[] SystemCursors = [32512, 32513, 32514, 32515, 32516, 32642, 32643, 32644, 32645, 32646, 32648, 32649, 32650, 32651];
+    private static readonly IntPtr[] SystemHandles = SystemCursors.Select(id => LoadCursor(IntPtr.Zero, id)).ToArray();
+
+    // Posição do cursor atual na lista dos cursores do Windows, ou 255 se for um desenhado pelo programa.
+    private static byte CursorShape()
+    {
+        var info = new CursorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorInfo>() };
+        if (!GetCursorInfo(ref info) || (info.Flags & 1) == 0) return 255;
+        int index = Array.IndexOf(SystemHandles, info.Cursor);
+        return index < 0 ? (byte)255 : (byte)index;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr LoadCursor(IntPtr instance, int id);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetClipCursor(out WindowRect rect);
+
+    // Janela em tela cheia sem moldura com o cursor escondido ou preso: é assim que os jogos pedem só o movimento do mouse.
     private static bool GameCursor()
     {
         var info = new CursorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorInfo>() };
-        if (!GetCursorInfo(ref info) || (info.Flags & 1) != 0) return false;
+        if (!GetCursorInfo(ref info)) return false;
+        bool hidden = (info.Flags & 1) == 0;
+        if (!hidden)
+        {
+            // Cursor visível mas preso a uma área menor que a tela: alguns jogos fazem isso em vez de esconder.
+            var all = System.Windows.Forms.SystemInformation.VirtualScreen;
+            if (!GetClipCursor(out var clip) || (clip.Right - clip.Left >= all.Width && clip.Bottom - clip.Top >= all.Height)) return false;
+        }
         var window = GetForegroundWindow();
         if (window == IntPtr.Zero || (GetWindowLong(window, -16) & 0xC00000) == 0xC00000) return false;
         var monitor = new MonitorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<MonitorInfo>() };

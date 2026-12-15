@@ -110,6 +110,7 @@ public partial class RemoteWindow : Window
         connection.FrameReceived += OnFrame;
         connection.StatusReceived += text => Dispatcher.BeginInvoke(() => ShowBanner(text));
         ListenGame(connection);
+        ListenShape(connection);
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
             if (!IsLoaded) return;
@@ -207,10 +208,10 @@ public partial class RemoteWindow : Window
             message.message is not (WM_KEYDOWN or WM_KEYUP or WM_SYSKEYDOWN or WM_SYSKEYUP)) return;
 
         long l = message.lParam.ToInt64();
-        if (_game && message.message is WM_KEYDOWN or WM_SYSKEYDOWN && message.wParam.ToInt64() == 0x47
+        if (message.message is WM_KEYDOWN or WM_SYSKEYDOWN && message.wParam.ToInt64() == 0x47
             && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt))
         {
-            SetGameMode(false);
+            SetGameMode(!_game);
             handled = true;
             return;
         }

@@ -110,7 +110,8 @@ public partial class RemoteWindow
 
     private static Brush LatencyColor(double ms) => double.IsNaN(ms) ? Brushes.Gray : ms < 40 ? Good : ms < 100 ? Medium : Bad;
 
-    private Brush FpsColor() => _fps >= _options.Fps * 0.85 ? Good : _fps >= _options.Fps * 0.5 ? Medium : Bad;
+    // A tela só manda quadros quando algo muda; com a tela quase parada, poucos quadros é normal e não deve alarmar.
+    private Brush FpsColor() => _receiveMbps < 2 ? Good : _fps >= _options.Fps * 0.85 ? Good : _fps >= _options.Fps * 0.5 ? Medium : Bad;
 
     private void UpdateOverlay()
     {
