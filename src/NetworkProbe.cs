@@ -92,9 +92,12 @@ public static class NetworkProbe
 
     private static async Task<Result> PingAsync(Peer peer)
     {
-        var times = new List<long>();
+        var times = new List<double>();
+        // Entre computadores do Tailscale o ping comum costuma ser barrado pelo firewall; o dele próprio passa.
+        if (_tailscale is not null && Network.InVpnRange(NetworkMode.Tailscale, peer.Address))
+            times = await TailscalePingAsync(peer.Address);
         using var ping = new Ping();
-        for (int i = 0; i < Tries; i++)
+        for (int i = 0; times.Count == 0 && i < Tries; i++)
         {
             try
             {
@@ -107,6 +110,36 @@ public static class NetworkProbe
         return times.Count == 0
             ? new Result(peer, 0, 0, Tries)
             : new Result(peer, times.Average(), times.Max() - times.Min(), Tries - times.Count);
+    }
+
+    private static string? _tailscale;
+
+    // "pong from nome (100.x.x.x) via ... in 4ms", uma linha por resposta.
+    private static async Task<List<double>> TailscalePingAsync(IPAddress address)
+    {
+        var times = new List<double>();
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(_tailscale!, $"ping --until-direct=false --c {Tries} --timeout 2s {address}")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            if (process is null) return times;
+            using var cancel = new CancellationTokenSource(12000);
+            string output = await process.StandardOutput.ReadToEndAsync(cancel.Token);
+            foreach (var line in output.Split('\n'))
+            {
+                int at = line.LastIndexOf(" in ");
+                if (!line.StartsWith("pong") || at < 0) continue;
+                string number = new(line[(at + 4)..].TakeWhile(c => char.IsDigit(c) || c is '.' or ',').ToArray());
+                if (double.TryParse(number.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double ms))
+                    times.Add(ms);
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or OperationCanceledException or IOException) { }
+        return times;
     }
 
     // O programa de linha de comando do Tailscale diz quem está ligado e se a conexão é direta ou por relé.
@@ -128,6 +161,7 @@ public static class NetworkProbe
                     CreateNoWindow = true,
                 });
                 if (process is null) continue;
+                _tailscale = exe;
                 using var cancel = new CancellationTokenSource(4000);
                 string output = await process.StandardOutput.ReadToEndAsync(cancel.Token);
                 foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
