@@ -105,6 +105,7 @@ public partial class RemoteWindow : Window
         WaitingText.Text = Loc.T("Aguardando a tela...");
         connection.FrameReceived += OnFrame;
         connection.StatusReceived += text => Dispatcher.BeginInvoke(() => ShowBanner(text));
+        ListenGame(connection);
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
             if (!IsLoaded) return;

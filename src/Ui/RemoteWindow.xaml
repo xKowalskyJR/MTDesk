@@ -68,7 +68,7 @@
                             <Ellipse x:Name="PrivacyDot" Width="8" Height="8" Fill="Gray" Margin="7,1,0,0" />
                         </StackPanel>
                     </Button>
-                    <ToggleButton x:Name="GameButton" ToolTip="{ui:Tr 'Modo jogo: o mouse vira movimento puro, como os jogos esperam. Ctrl+Alt+G sai.'}" Style="{StaticResource ToolbarTab}">
+                    <ToggleButton x:Name="GameButton" ToolTip="{ui:Tr 'Modo jogo: liga sozinho quando o jogo esconde o cursor. Aqui você força; Ctrl+Alt+G sai.'}" Style="{StaticResource ToolbarTab}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE7FC;" Margin="0,0,7,0" />
                             <TextBlock Text="{ui:Tr 'Modo jogo'}" Tag="label" />

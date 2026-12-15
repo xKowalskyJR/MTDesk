@@ -275,6 +275,23 @@ public sealed class HostServer : IDisposable
         { IsBackground = true, Name = "som" };
         StartVideo();
         watchdog.Start();
+        // Jogos escondem o cursor para ler só o movimento do mouse; quem controla muda de modo sozinho.
+        var cursorWatch = new Thread(() =>
+        {
+            bool reported = false;
+            int streak = 0;
+            while (!stop.Token.WaitHandle.WaitOne(100))
+            {
+                bool hidden = CursorHidden();
+                streak = hidden == reported ? 0 : streak + 1;
+                if (streak < 3) continue; // só vale se ficar assim por 300 ms
+                reported = hidden;
+                streak = 0;
+                TrySend(Msg.GameCursor, [(byte)(hidden ? 1 : 0)]);
+            }
+        })
+        { IsBackground = true, Name = "cursor" };
+        cursorWatch.Start();
         sound.Start();
         try
         {
@@ -522,6 +539,17 @@ public sealed class HostServer : IDisposable
     }
 
     private const int CaptureLimitMs = 8000;
+
+    private static bool CursorHidden()
+    {
+        var info = new CursorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorInfo>() };
+        return GetCursorInfo(ref info) && (info.Flags & 1) == 0;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct CursorInfo { public int Size, Flags; public IntPtr Cursor; public int X, Y; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetCursorInfo(ref CursorInfo info);
 
     // Marca quando a captura começou, para o vigia perceber que travou.
     private sealed class VideoPulse

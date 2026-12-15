@@ -1,4 +1,5 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
+using MTDesk.Client;
 using System.Windows.Input;
 
 namespace MTDesk.Ui;
@@ -8,17 +9,29 @@ namespace MTDesk.Ui;
 public partial class RemoteWindow
 {
     private bool _game;
+    // O computador remoto está com o cursor escondido (jogo). Quem sai do modo à mão só volta quando o cursor reaparecer.
+    private bool _hostHidden, _declined;
+
+    private void ListenGame(RemoteConnection connection) => connection.GameCursorReceived += hidden => Dispatcher.BeginInvoke(() =>
+    {
+        _hostHidden = hidden;
+        if (!hidden) _declined = false;
+        SetGameMode(hidden && !_declined && IsActive, true);
+    });
 
     private void InitializeGameMode()
     {
         GameButton.Click += (_, _) => SetGameMode(GameButton.IsChecked == true);
-        Deactivated += (_, _) => SetGameMode(false);
+        Deactivated += (_, _) => SetGameMode(false, true);
+        Activated += (_, _) => { if (_hostHidden && !_declined) SetGameMode(true, true); };
         Closed += (_, _) => SetGameMode(false);
     }
 
-    private void SetGameMode(bool on)
+    private void SetGameMode(bool on, bool automatic = false)
     {
         if (on == _game) return;
+        if (!on && !automatic) _declined = true;
+        if (on && !automatic) _declined = false;
         if (on && (_connection is null || Surface.ActualWidth < 2)) { GameButton.IsChecked = false; return; }
         _game = on;
         GameButton.IsChecked = on;
@@ -31,7 +44,7 @@ public partial class RemoteWindow
             Surface.CaptureMouse();
             Confine();
             Recenter();
-            ShowTransfer(Loc.T("Modo jogo ligado. Ctrl+Alt+G para sair."), 100, "");
+            if (!automatic) ShowTransfer(Loc.T("Modo jogo ligado. Ctrl+Alt+G para sair."), 100, "");
         }
         else
         {
