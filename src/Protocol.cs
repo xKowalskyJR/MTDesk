@@ -39,6 +39,8 @@ public enum Msg : byte
     FileOffer = 37,
     FileAccept = 38,
     FileDone = 39,
+    MouseDelta = 40,
+    MouseMode = 41,
 }
 
 // Estado da tela preta, avisado a quem está controlando.

@@ -292,6 +292,12 @@ public sealed class HostServer : IDisposable
                     case Msg.MouseMove when p.Length == 4:
                         input.MouseMove(U16(p, 0), U16(p, 2));
                         break;
+                    case Msg.MouseDelta when p.Length == 4:
+                        input.MouseDelta(BinaryPrimitives.ReadInt16LittleEndian(p), BinaryPrimitives.ReadInt16LittleEndian(p.AsSpan(2)));
+                        break;
+                    case Msg.MouseMode when p.Length == 1:
+                        input.Relative = p[0] != 0;
+                        break;
                     case Msg.MouseButton when p.Length == 9:
                         input.MouseMove(U16(p, 5), U16(p, 7));
                         input.MouseButton((MouseButtons)BinaryPrimitives.ReadInt32LittleEndian(p), p[4] != 0);

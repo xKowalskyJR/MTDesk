@@ -190,6 +190,13 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         }
     }
 
+    private static byte[] SumDelta(byte[] a, byte[] b)
+    {
+        int x = Math.Clamp(BitConverter.ToInt16(a, 0) + BitConverter.ToInt16(b, 0), short.MinValue, short.MaxValue);
+        int y = Math.Clamp(BitConverter.ToInt16(a, 2) + BitConverter.ToInt16(b, 2), short.MinValue, short.MaxValue);
+        return [.. BitConverter.GetBytes((short)x), .. BitConverter.GetBytes((short)y)];
+    }
+
     private void WriteLoop()
     {
         try
@@ -198,10 +205,16 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
             {
                 var (type, payload) = item;
                 // Com a rede atrasada, só a última posição do mouse interessa.
-                while (type == Msg.MouseMove && _outgoing.TryTake(out var next))
+                // No modo jogo os movimentos relativos são somados, nunca descartados.
+                while (type is Msg.MouseMove or Msg.MouseDelta && _outgoing.TryTake(out var next))
                 {
-                    if (next.Type != Msg.MouseMove) Write(type, payload);
-                    (type, payload) = next;
+                    if (type == Msg.MouseDelta && next.Type == Msg.MouseDelta) payload = SumDelta(payload, next.Payload);
+                    else
+                    {
+                        if (next.Type != type || type == Msg.MouseDelta) Write(type, payload);
+                        payload = next.Payload;
+                        type = next.Type;
+                    }
                 }
                 Write(type, payload);
             }

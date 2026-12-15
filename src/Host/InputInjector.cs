@@ -13,12 +13,18 @@ public sealed class InputInjector
     private readonly HashSet<MouseButtons> _buttons = new();
     private readonly HashSet<(ushort Vk, ushort Scan, bool Extended)> _keys = new();
 
+    // Em jogos o mouse é lido por movimento, não por posição: com isto ligado, as posições absolutas são ignoradas.
+    public bool Relative { get; set; }
+
     // Monitor que quem controla está vendo.
     public Rectangle Target { get; set; } = Screen.PrimaryScreen!.Bounds;
 
     // x e y vão de 0 a 65535 dentro do monitor escolhido; o Windows espera a posição na área de todos eles.
+    public void MouseDelta(short dx, short dy) => SendMouse(MOVE, dx, dy, 0);
+
     public void MouseMove(ushort x, ushort y)
     {
+        if (Relative) return;
         var all = SystemInformation.VirtualScreen;
         double left = Target.X + x / 65535.0 * (Target.Width - 1) - all.X;
         double top = Target.Y + y / 65535.0 * (Target.Height - 1) - all.Y;

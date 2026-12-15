@@ -44,6 +44,7 @@ public partial class RemoteWindow : Window
         InitializeFiles();
         InitializeDiagnostics();
         InitializeKeyboardGrab();
+        InitializeGameMode();
         Loaded += async (_, _) => await AttachAsync(pending);
 
         // A área de rolagem marca os eventos como tratados, por isso o "true".
@@ -200,6 +201,13 @@ public partial class RemoteWindow : Window
             message.message is not (WM_KEYDOWN or WM_KEYUP or WM_SYSKEYDOWN or WM_SYSKEYUP)) return;
 
         long l = message.lParam.ToInt64();
+        if (message.message is WM_KEYDOWN or WM_SYSKEYDOWN && message.wParam.ToInt64() == 0x47
+            && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt))
+        {
+            SetGameMode(!_game);
+            handled = true;
+            return;
+        }
         var key = ((ushort)message.wParam.ToInt64(), (ushort)((l >> 16) & 0xFF), (l & (1 << 24)) != 0);
         bool down = message.message is WM_KEYDOWN or WM_SYSKEYDOWN;
         if (down) _keys.Add(key); else _keys.Remove(key);
@@ -236,6 +244,11 @@ public partial class RemoteWindow : Window
 
     private void OnMove(object sender, MouseEventArgs e)
     {
+        if (_game)
+        {
+            SendGameMove();
+            return;
+        }
         if (!TryMap(e.GetPosition(Screen), _buttons.Count > 0, out var p) || p == _last) return;
         _last = p;
         var data = new byte[4];
@@ -246,6 +259,13 @@ public partial class RemoteWindow : Window
 
     private void OnDown(object sender, MouseButtonEventArgs e)
     {
+        if (_game)
+        {
+            var pressed = Convert(e.ChangedButton);
+            _buttons.Add(pressed);
+            SendButton(pressed, true, _last);
+            return;
+        }
         // Cliques na barra de rolagem ou na moldura preta ficam aqui.
         if (e.OriginalSource != Screen || !TryMap(e.GetPosition(Screen), false, out var p)) return;
         _last = p;
@@ -259,6 +279,11 @@ public partial class RemoteWindow : Window
     {
         var button = Convert(e.ChangedButton);
         if (!_buttons.Remove(button)) return;
+        if (_game)
+        {
+            SendButton(button, false, _last);
+            return;
+        }
         if (TryMap(e.GetPosition(Screen), true, out var p)) _last = p;
         // Solto fora da imagem: se era um arquivo sendo arrastado, o outro PC oferece enviá-lo.
         var at = e.GetPosition(Surface);
