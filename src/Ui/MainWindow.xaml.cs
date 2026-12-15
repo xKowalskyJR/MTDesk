@@ -93,14 +93,28 @@ public partial class MainWindow : Window
 
     public void BringUp()
     {
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        // Vinda da bandeja, a janela abre no meio da área de trabalho, não no canto.
+        if (!IsVisible || WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+            var area = SystemParameters.WorkArea;
+            Left = area.Left + Math.Max(0, (area.Width - Width) / 2);
+            Top = area.Top + Math.Max(0, (area.Height - Height) / 2);
+        }
         Show();
+        // Iniciada minimizada e escondida, a janela continua minimizada para o Windows mesmo depois de Show();
+        // restaurar direto pelo sistema evita ela ficar só na barra de tarefas.
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (handle != IntPtr.Zero) ShowWindow(handle, 9);
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
-        // O Windows às vezes nega o foco e só pisca na barra de tarefas; passar por cima de tudo e voltar força a janela a aparecer.
         Topmost = true;
         Topmost = false;
+        if (handle != IntPtr.Zero) SetForegroundWindow(handle);
         Focus();
     }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
 
     private bool _shown;
 
