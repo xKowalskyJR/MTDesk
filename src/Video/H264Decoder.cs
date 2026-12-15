@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace MTDesk.Video;
@@ -13,6 +14,7 @@ public sealed class H264Decoder : IDisposable
     private byte[] _nv12 = [];
     private long _time;
     private GpuFrames? _gpu;
+    private long _inputTicks, _outputTicks, _readTicks, _convertTicks, _decoded;
 
     // Falso depois que a placa de vídeo falha uma vez: daí em diante só o processador decodifica.
     public static bool UseGpu { get; set; } = true;
@@ -108,6 +110,15 @@ public sealed class H264Decoder : IDisposable
         (_outputSample, _outputBuffer) = Mf.CreateSample(size);
     }
 
+    // Onde o tempo de cada quadro vai desde a última chamada: entrada, decodificação, cópia para a memória e conversão de cor.
+    public string Report()
+    {
+        long frames = Math.Max(1, Interlocked.Exchange(ref _decoded, 0));
+        double ms = 1000.0 / Stopwatch.Frequency / frames;
+        string text = $"{Kind}: {Interlocked.Exchange(ref _inputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _outputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _readTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _convertTicks, 0) * ms:F1} ms";
+        return text;
+    }
+
     private delegate int GetGuidCall(IntPtr self, ref Guid key, out Guid value);
 
     // Devolve a imagem pronta (BGRA, tamanho visível) ou null se o decodificador ainda guarda o quadro.
@@ -119,6 +130,7 @@ public sealed class H264Decoder : IDisposable
         Mf.Stamp(_inputSample, _time, 166_666);
         _time += 166_666;
 
+        long started = Stopwatch.GetTimestamp();
         int result = Mf.Method<Mf.ProcessInputCall>(_transform, 24)(_transform, 0, _inputSample, 0);
         if (result == Mf.NotAccepting)
         {
@@ -126,6 +138,7 @@ public sealed class H264Decoder : IDisposable
             result = Mf.Method<Mf.ProcessInputCall>(_transform, 24)(_transform, 0, _inputSample, 0);
         }
         Mf.Check(result);
+        _inputTicks += Stopwatch.GetTimestamp() - started;
         return Output(width, height);
     }
 
@@ -136,7 +149,10 @@ public sealed class H264Decoder : IDisposable
         {
             if (_gpu is null) Mf.Clear(_outputBuffer);
             var buffer = new Mf.OutputBuffer { Sample = _gpu is null ? _outputSample : IntPtr.Zero };
+            long started = Stopwatch.GetTimestamp();
             int result = Mf.Method<Mf.ProcessOutputCall>(_transform, 25)(_transform, 0, 1, ref buffer, out _);
+            _outputTicks += Stopwatch.GetTimestamp() - started;
+            started = Stopwatch.GetTimestamp();
             if (buffer.Events != IntPtr.Zero) Marshal.Release(buffer.Events);
             if (result == Mf.NeedMoreInput) return image;
             if (result == Mf.StreamChange)
@@ -162,8 +178,12 @@ public sealed class H264Decoder : IDisposable
                 }
                 finally { Mf.Release(ref sample); }
             }
+            _readTicks += Stopwatch.GetTimestamp() - started;
+            started = Stopwatch.GetTimestamp();
             image = new byte[width * height * 4];
             Yuv.ToBgra(_nv12, _codedWidth, _codedHeight, image, width, height);
+            _convertTicks += Stopwatch.GetTimestamp() - started;
+            _decoded++;
         }
     }
 

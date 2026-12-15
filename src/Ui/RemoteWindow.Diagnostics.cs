@@ -25,7 +25,7 @@ public partial class RemoteWindow
     private static readonly string[] DiagRows =
     [
         "Latência", "Variação (jitter)", "Mínima e máxima", "Quadros por segundo", "Taxa recebida", "Taxa enviada",
-        "Tamanho médio do quadro", "Decodificação", "Resolução remota", "Ajuste escolhido", "Segurança",
+        "Tamanho médio do quadro", "Decodificação", "Decodificador", "Resolução remota", "Ajuste escolhido", "Segurança",
         "Endereço remoto", "Tempo conectado", "Total recebido", "Total enviado",
     ];
 
