@@ -55,7 +55,8 @@ public partial class RemoteWindow : Window
         Surface.AddHandler(MouseMoveEvent, new MouseEventHandler(OnMove), true);
         Surface.AddHandler(MouseDownEvent, new MouseButtonEventHandler(OnDown), true);
         Surface.AddHandler(MouseUpEvent, new MouseButtonEventHandler(OnUp), true);
-        Scroller.PreviewMouseWheel += (_, e) =>
+        // No modo jogo o mouse fica preso à superfície, então a roda precisa ser lida nela, e não só na área de rolagem.
+        Surface.PreviewMouseWheel += (_, e) =>
         {
             SendWheel(e.GetPosition(Screen), e.Delta, false);
             e.Handled = true;
