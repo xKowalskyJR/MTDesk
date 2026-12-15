@@ -96,6 +96,10 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Show();
         Activate();
+        // O Windows às vezes nega o foco e só pisca na barra de tarefas; passar por cima de tudo e voltar força a janela a aparecer.
+        Topmost = true;
+        Topmost = false;
+        Focus();
     }
 
     private bool _shown;

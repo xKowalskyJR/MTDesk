@@ -61,6 +61,7 @@ public partial class MainWindow
     private bool _connecting;
     private int _remoteWindows;
     private bool _closed;
+    private CancellationTokenSource? _reconnect;
 
     private DeviceRow? SelectedRow => DeviceList.SelectedItem as DeviceRow;
 
@@ -199,9 +200,43 @@ public partial class MainWindow
         Hide();
     }
 
+    // A conexão caiu (rede, reinício do outro PC, atualização): tenta voltar sozinho até o computador responder.
+    private async Task ReconnectAsync(DeviceRow row, string password)
+    {
+        _reconnect?.Cancel();
+        var cancel = _reconnect = new CancellationTokenSource();
+        Hint.Text = Loc.F("Conexão perdida com {0}. Tentando reconectar...", row.Name);
+        for (int attempt = 0; attempt < 300 && !cancel.IsCancellationRequested && !_closed; attempt++)
+        {
+            try { await Task.Delay(3000, cancel.Token); }
+            catch (OperationCanceledException) { return; }
+            if (_connecting || !_rows.Contains(row)) return;
+            RemoteConnection connection;
+            try { connection = await RemoteConnection.ConnectAsync(row.Device.Address, row.Device.Port, password); }
+            catch (ConnectionRefusedException e) when (e.Status != AuthStatus.Busy)
+            {
+                Hint.Text = Loc.T(DeviceHint);
+                Warn(e.Message);
+                return;
+            }
+            catch (Exception e) when (e is IOException or SocketException or InvalidDataException or ArgumentException) { continue; }
+            if (cancel.IsCancellationRequested || _closed) { connection.Dispose(); return; }
+            Hint.Text = Loc.T(DeviceHint);
+            await ConnectAsync(row, false, connection);
+            return;
+        }
+        if (!cancel.IsCancellationRequested) Hint.Text = Loc.T(DeviceHint);
+    }
+
     private async Task ConnectAsync(bool sendFiles = false)
     {
         if (_connecting || SelectedRow is not { } row) return;
+        await ConnectAsync(row, sendFiles);
+    }
+
+    private async Task ConnectAsync(DeviceRow row, bool sendFiles = false, RemoteConnection? ready = null)
+    {
+        _reconnect?.Cancel();
         var password = Storage.Unprotect(row.Device.ProtectedPassword);
         if (password.Length == 0)
         {
@@ -211,7 +246,7 @@ public partial class MainWindow
 
         // A tela remota abre já, com "Conectando...", e fecha sozinha se a conexão falhar.
         _connecting = true;
-        var pending = RemoteConnection.ConnectAsync(row.Device.Address, row.Device.Port, password);
+        var pending = ready is null ? RemoteConnection.ConnectAsync(row.Device.Address, row.Device.Port, password) : Task.FromResult(ready);
         var remote = new RemoteWindow(pending, row.Name)
         {
             PreviewKey = row.Address,
@@ -223,6 +258,7 @@ public partial class MainWindow
             remote.Close();
             Warn(message);
         };
+        remote.ConnectionLost += reason => Dispatcher.BeginInvoke(async () => await ReconnectAsync(row, password));
         remote.Closed += (_, _) => row.ReloadPreview();
         OpenRemote(remote);
         try { await pending; }

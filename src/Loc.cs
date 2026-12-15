@@ -59,6 +59,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Senha (mínimo {0} caracteres)"] = "Password (at least {0} characters)",
         ["Permitir acesso"] = "Allow access",
         ["Conectando..."] = "Connecting...",
+        ["Conexão perdida com {0}. Tentando reconectar..."] = "Connection to {0} lost. Trying to reconnect...",
         ["Modo jogo ligado. Ctrl+Alt+G para sair."] = "Game mode on. Press Ctrl+Alt+G to exit.",
         ["A captura de tela travou. Reiniciando a captura."] = "Screen capture froze. Restarting it.",
         ["A captura de tela travou no computador remoto. Reiniciando..."] = "Screen capture froze on the remote computer. Restarting...",

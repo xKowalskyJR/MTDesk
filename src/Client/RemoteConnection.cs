@@ -119,13 +119,17 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         return new RemoteConnection(client, stream);
     }
 
-    private static IOException Refused(byte[] result) => new(Loc.T((result.Length > 0 ? (AuthStatus)result[0] : 0) switch
+    private static IOException Refused(byte[] result)
     {
-        AuthStatus.WrongPassword => "Senha incorreta.",
-        AuthStatus.Locked => "Muitas tentativas incorretas. Aguarde 5 minutos.",
-        AuthStatus.Busy => "Já existe uma conexão ativa nesse computador.",
-        _ => "Conexão recusada.",
-    }));
+        var status = result.Length > 0 ? (AuthStatus)result[0] : 0;
+        return new ConnectionRefusedException(status, Loc.T(status switch
+        {
+            AuthStatus.WrongPassword => "Senha incorreta.",
+            AuthStatus.Locked => "Muitas tentativas incorretas. Aguarde 5 minutos.",
+            AuthStatus.Busy => "Já existe uma conexão ativa nesse computador.",
+            _ => "Conexão recusada.",
+        }));
+    }
 
     public void Start()
     {
@@ -247,4 +251,10 @@ public sealed class RemoteConnection : IDisposable, IFileChannel
         _outgoing.CompleteAdding();
         if (!_started) _client.Close(); // sem as threads, ninguém mais fecharia o socket
     }
+}
+
+// O computador remoto respondeu, mas recusou o acesso.
+public sealed class ConnectionRefusedException(AuthStatus status, string message) : IOException(message)
+{
+    public AuthStatus Status { get; } = status;
 }

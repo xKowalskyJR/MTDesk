@@ -32,6 +32,9 @@ public partial class RemoteWindow : Window
     // A conexão falhou: quem abriu a janela fecha e mostra o motivo.
     public event Action<string>? ConnectionFailed;
 
+    // A conexão caiu com a tela já aberta. Se alguém ouvir, a janela fecha em silêncio e esse alguém tenta voltar.
+    public event Action<string>? ConnectionLost;
+
     public RemoteWindow(Task<RemoteConnection> pending, string name)
     {
         // Fechada antes de a conexão terminar (ou de ligar a ela): quando chegar, é descartada.
@@ -110,7 +113,8 @@ public partial class RemoteWindow : Window
         connection.Closed += reason => Dispatcher.BeginInvoke(() =>
         {
             if (!IsLoaded) return;
-            Dialog.Info(this, Loc.T("Conexão encerrada"), reason);
+            if (ConnectionLost is { } lost) lost(reason);
+            else Dialog.Info(this, Loc.T("Conexão encerrada"), reason);
             Close();
         });
         ListenOptions(connection);
