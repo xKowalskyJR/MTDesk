@@ -10,14 +10,20 @@ public static class NetworkProbe
 {
     private const int Tries = 4, Timeout = 1000, MaxPeers = 3;
 
+    public enum Quality { None, Good, Medium, Bad }
+
+    // Resumo curto para a linha da rede (bolinha e ping) e o detalhe de cada computador para a dica.
+    public sealed record Measurement(Quality Quality, string Summary, string Detail);
+
     private sealed record Peer(string Name, IPAddress Address, string Route);
 
     private sealed record Result(Peer Peer, double Average, double Spread, int Lost);
 
-    public static async Task<string> DescribeAsync(NetworkMode mode, IReadOnlyList<LocalAddress> addresses,
+    public static async Task<Measurement> DescribeAsync(NetworkMode mode, IReadOnlyList<LocalAddress> addresses,
         IEnumerable<(string Name, string Address)> saved)
     {
-        if (Network.FindVpnAddress(mode, addresses) is null) return Loc.T("Rede não encontrada neste computador.");
+        var local = Network.FindVpnAddress(mode, addresses);
+        if (local is null) return new Measurement(Quality.None, "-", Loc.T("Rede não encontrada neste computador."));
 
         var peers = new List<Peer>();
         foreach (var (name, address) in saved)
@@ -31,11 +37,49 @@ public static class NetworkProbe
                 else peers.Add(found);
             }
         }
+        foreach (var neighbor in await NeighborsAsync(local, mode))
+            if (!peers.Any(p => p.Address.Equals(neighbor))) peers.Add(new Peer(neighbor.ToString(), neighbor, ""));
         if (peers.Count == 0)
-            return Loc.T("Nenhum outro computador desta rede para medir agora. Salve um na lista de computadores para comparar.");
+            return new Measurement(Quality.None, Loc.T("sem teste"),
+                Loc.T("Nenhum outro computador desta rede para medir agora. Salve um na lista de computadores para comparar."));
 
         var results = await Task.WhenAll(peers.Take(MaxPeers).Select(PingAsync));
-        return string.Join("\n", results.Select(Line));
+        string detail = string.Join("\n", results.Select(Line));
+        var answered = results.Where(r => r.Lost < Tries).ToList();
+        if (answered.Count == 0) return new Measurement(Quality.Bad, Loc.T("sem resposta"), detail);
+
+        double average = answered.Average(r => r.Average);
+        int lost = results.Sum(r => r.Lost);
+        var quality = average < 50 && lost == 0 ? Quality.Good : average < 120 && lost < Tries ? Quality.Medium : Quality.Bad;
+        return new Measurement(quality, average.ToString("F0") + " ms", detail);
+    }
+
+    // Computadores vistos na rede (tabela ARP da placa), para redes sem programa de linha de comando como a Radmin.
+    private static async Task<List<IPAddress>> NeighborsAsync(IPAddress local, NetworkMode mode)
+    {
+        var found = new List<IPAddress>();
+        if (mode != NetworkMode.Radmin) return found;
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo("arp", $"-a -N {local}")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            if (process is null) return found;
+            using var cancel = new CancellationTokenSource(3000);
+            string output = await process.StandardOutput.ReadToEndAsync(cancel.Token);
+            foreach (var line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length >= 2 && IPAddress.TryParse(parts[0], out var address) && Network.InVpnRange(mode, address)
+                    && !address.Equals(local) && address.GetAddressBytes()[3] != 255 && !address.Equals(IPAddress.Parse("26.0.0.1")) && (line.Contains("din", StringComparison.OrdinalIgnoreCase) || line.Contains("dyn", StringComparison.OrdinalIgnoreCase)))
+                    found.Add(address);
+            }
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or OperationCanceledException or IOException) { }
+        return found;
     }
 
     private static string Line(Result result)

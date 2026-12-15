@@ -575,7 +575,7 @@ public partial class MainWindow : Window
             if (release is null)
             {
                 ShowChecking(false);
-                if (manual) Dialog.Info(this, Loc.T("Nenhuma atualização disponível"), Loc.F("Você está usando a versão mais recente ({0}).", Updater.CurrentVersion));
+                _showUpToDate = manual;
                 return true;
             }
 
@@ -608,11 +608,33 @@ public partial class MainWindow : Window
         {
             _updating = false;
             ShowChecking(false);
+            if (_showUpToDate)
+            {
+                _showUpToDate = false;
+                _ = ShowUpToDateAsync();
+            }
         }
+    }
+
+    private bool _showUpToDate;
+
+    // "Nenhuma atualização" aparece no próprio cartão por alguns segundos, sem janela.
+    private async Task ShowUpToDateAsync()
+    {
+        IdlePanel.Visibility = Visibility.Collapsed;
+        CheckingPanel.Visibility = Visibility.Visible;
+        UpdateBar.Visibility = Visibility.Collapsed;
+        UpdateStatus.Margin = new Thickness(0);
+        UpdateStatus.Text = Loc.F("Você está na versão mais recente ({0})", Updater.CurrentVersion);
+        await Task.Delay(4000);
+        if (_updating) return;
+        UpdateStatus.Margin = new Thickness(0, 0, 0, 6);
+        ShowChecking(false);
     }
 
     private void ShowChecking(bool checking)
     {
+        UpdateBar.Visibility = Visibility.Visible;
         IdlePanel.Visibility = checking ? Visibility.Collapsed : Visibility.Visible;
         CheckingPanel.Visibility = checking ? Visibility.Visible : Visibility.Collapsed;
         UpdateButton.IsHitTestVisible = !checking;

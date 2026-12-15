@@ -7,9 +7,7 @@
     <StackPanel Margin="20">
         <TextBlock Text="{ui:Tr 'Selecione a rede pela qual este computador receberá conexões.'}" Margin="0,0,0,14" TextWrapping="Wrap" />
         <RadioButton x:Name="RadminOption" Style="{StaticResource Option}" />
-        <TextBlock x:Name="RadminInfo" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="28,0,0,8" />
         <RadioButton x:Name="TailscaleOption" Style="{StaticResource Option}" />
-        <TextBlock x:Name="TailscaleInfo" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="28,0,0,8" />
         <RadioButton x:Name="CustomOption" Style="{StaticResource Option}" Content="{ui:Tr 'Outra rede (informar o endereço IP)'}" />
         <StackPanel x:Name="CustomPanel" Visibility="Collapsed" Margin="0,4,0,0">
             <TextBox x:Name="AddressInput" />
