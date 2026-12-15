@@ -46,6 +46,7 @@ internal static class Yuv
     }
 
     // NV12 com o tamanho alinhado para BGRA só da parte visível.
+    // O trabalho é dividido em faixas de linhas (uma tarefa por linha custava mais que a conta) e cada par de pixels divide a mesma cor.
     public static unsafe void ToBgra(byte[] source, int codedWidth, int codedHeight, byte[] target, int width, int height)
     {
         fixed (byte* src = source)
@@ -53,23 +54,49 @@ internal static class Yuv
         {
             var from = (nint)src;
             var to = (nint)dst;
-            Parallel.For(0, height, row =>
+            const int Band = 16;
+            Parallel.For(0, (height + Band - 1) / Band, band =>
             {
-                byte* yRow = (byte*)from + row * codedWidth;
-                byte* uvRow = (byte*)from + codedWidth * codedHeight + (row >> 1) * codedWidth;
-                int* output = (int*)((byte*)to + row * width * 4);
-                for (int x = 0; x < width; x++)
+                int last = Math.Min(height, (band + 1) * Band);
+                for (int row = band * Band; row < last; row++)
                 {
-                    int c = (yRow[x] - 16) * 298 + 128;
-                    int d = uvRow[x & ~1] - 128, e = uvRow[(x & ~1) + 1] - 128;
-                    int r = Clamp((c + 459 * e) >> 8), g = Clamp((c - 55 * d - 136 * e) >> 8), b = Clamp((c + 541 * d) >> 8);
-                    output[x] = b | (g << 8) | (r << 16) | (0xFF << 24);
+                    byte* yRow = (byte*)from + row * codedWidth;
+                    byte* uvRow = (byte*)from + codedWidth * codedHeight + (row >> 1) * codedWidth;
+                    int* output = (int*)((byte*)to + row * width * 4);
+                    int x = 0;
+                    for (; x + 1 < width; x += 2)
+                    {
+                        int d = uvRow[x] - 128, e = uvRow[x + 1] - 128;
+                        int r = 459 * e, g = -55 * d - 136 * e, b = 541 * d;
+                        int c0 = (yRow[x] - 16) * 298 + 128, c1 = (yRow[x + 1] - 16) * 298 + 128;
+                        output[x] = Pack(c0 + b, c0 + g, c0 + r);
+                        output[x + 1] = Pack(c1 + b, c1 + g, c1 + r);
+                    }
+                    if (x < width)
+                    {
+                        int d = uvRow[x] - 128, e = uvRow[x + 1] - 128;
+                        int c = (yRow[x] - 16) * 298 + 128;
+                        output[x] = Pack(c + 541 * d, c - 55 * d - 136 * e, c + 459 * e);
+                    }
                 }
             });
         }
     }
 
+    // Cada canal chega multiplicado por 256.
+    private static int Pack(int b, int g, int r) => Shift(b) | (Shift(g) << 8) | (Shift(r) << 16) | (0xFF << 24);
+
+    private static int Shift(int value)
+    {
+        int v = value >> 8;
+        v &= ~(v >> 31);
+        return (v | ((255 - v) >> 31)) & 255;
+    }
     private static byte Luma(int r, int g, int b) => Clamp(((47 * r + 157 * g + 16 * b + 128) >> 8) + 16);
 
-    private static byte Clamp(int value) => (byte)(value < 0 ? 0 : value > 255 ? 255 : value);
+    private static byte Clamp(int value)
+    {
+        value &= ~(value >> 31);
+        return (byte)((value | ((255 - value) >> 31)) & 255);
+    }
 }
