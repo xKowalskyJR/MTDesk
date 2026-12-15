@@ -165,6 +165,7 @@ public partial class RemoteWindow
         Set("Taxa enviada", $"{_sendMbps:F2} Mbps");
         Set("Tamanho médio do quadro", $"{_frameKb:F0} KB");
         Set("Decodificação", $"{_decodeMs:F1} ms");
+        Set("Decodificador", _videoOn ? _decoder?.Report() ?? "-" : "-");
         Set("Resolução remota", _canvas is null ? "-" : $"{_canvas.PixelWidth} x {_canvas.PixelHeight}");
         Set("Ajuste escolhido", $"{(_options.Quality == StreamOptions.Automatic ? Loc.T("Automática") : _options.Quality + "%")} · {_options.Scale}% · {_options.Fps} fps");
         Set("Segurança", connection?.Security ?? "-");

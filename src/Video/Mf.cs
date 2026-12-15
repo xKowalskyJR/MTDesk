@@ -136,6 +136,23 @@ internal static class Mf
         Check(Method<SetTimeCall>(sample, 38)(sample, duration));
     }
 
+    // Como Read, mas reaproveita o vetor quando o tamanho é o mesmo: um quadro por vez não deve ir para o coletor de lixo.
+    public static void ReadInto(IntPtr sample, ref byte[] target)
+    {
+        Check(Method<ContiguousCall>(sample, 41)(sample, out var buffer));
+        try
+        {
+            Check(Method<LockCall>(buffer, 3)(buffer, out var memory, out _, out int length));
+            try
+            {
+                if (target.Length != length) target = new byte[length];
+                Marshal.Copy(memory, target, 0, length);
+            }
+            finally { Method<UnlockCall>(buffer, 4)(buffer); }
+        }
+        finally { Release(ref buffer); }
+    }
+
     // Todo o conteúdo da amostra, em um só pedaço.
     public static byte[] Read(IntPtr sample)
     {

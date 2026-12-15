@@ -14,6 +14,8 @@ public sealed class H264Decoder : IDisposable
     private byte[] _nv12 = [];
     private long _time;
     private GpuFrames? _gpu;
+    private readonly byte[]?[] _images = new byte[4][];
+    private int _slot;
     private long _inputTicks, _outputTicks, _readTicks, _convertTicks, _decoded;
 
     // Falso depois que a placa de vídeo falha uma vez: daí em diante só o processador decodifica.
@@ -115,8 +117,16 @@ public sealed class H264Decoder : IDisposable
     {
         long frames = Math.Max(1, Interlocked.Exchange(ref _decoded, 0));
         double ms = 1000.0 / Stopwatch.Frequency / frames;
-        string text = $"{Kind}: {Interlocked.Exchange(ref _inputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _outputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _readTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _convertTicks, 0) * ms:F1} ms";
+        string text = $"{(_gpu is null ? "proc." : "placa")} {Interlocked.Exchange(ref _inputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _outputTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _readTicks, 0) * ms:F1} + {Interlocked.Exchange(ref _convertTicks, 0) * ms:F1} ms";
         return text;
+    }
+
+    // Imagens de 11 MB a cada quadro enchiam a memória e o coletor de lixo travava a tela; 4 vetores se revezam.
+    private byte[] NextImage(int length)
+    {
+        _slot = (_slot + 1) % _images.Length;
+        if (_images[_slot]?.Length != length) _images[_slot] = new byte[length];
+        return _images[_slot]!;
     }
 
     private delegate int GetGuidCall(IntPtr self, ref Guid key, out Guid value);
@@ -164,7 +174,7 @@ public sealed class H264Decoder : IDisposable
 
             if (_gpu is null)
             {
-                _nv12 = Mf.Read(_outputSample);
+                Mf.ReadInto(_outputSample, ref _nv12);
                 if (_nv12.Length < Yuv.Nv12Size(_codedWidth, _codedHeight)) continue;
             }
             else
@@ -180,7 +190,7 @@ public sealed class H264Decoder : IDisposable
             }
             _readTicks += Stopwatch.GetTimestamp() - started;
             started = Stopwatch.GetTimestamp();
-            image = new byte[width * height * 4];
+            image = NextImage(width * height * 4);
             Yuv.ToBgra(_nv12, _codedWidth, _codedHeight, image, width, height);
             _convertTicks += Stopwatch.GetTimestamp() - started;
             _decoded++;

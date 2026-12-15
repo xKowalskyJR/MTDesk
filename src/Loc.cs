@@ -97,6 +97,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["Taxa enviada"] = "Send rate",
         ["Tamanho médio do quadro"] = "Average frame size",
         ["Decodificação"] = "Decoding",
+        ["Decodificador"] = "Decoder",
         ["Resolução remota"] = "Remote resolution",
         ["Ajuste escolhido"] = "Chosen settings",
         ["Segurança"] = "Security",
