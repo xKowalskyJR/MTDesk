@@ -4,12 +4,12 @@ using System.Windows.Input;
 
 namespace MTDesk.Ui;
 
-// Modo jogo: o mouse deixa de mandar a posição e passa a mandar só o quanto se mexeu.
-// Os jogos recolocam o cursor no meio da tela a cada quadro, então a posição absoluta faz a câmera girar sem parar.
+// Modo jogo: o mouse deixa de mandar a posiÃ§Ã£o e passa a mandar sÃ³ o quanto se mexeu.
+// Os jogos recolocam o cursor no meio da tela a cada quadro, entÃ£o a posiÃ§Ã£o absoluta faz a cÃ¢mera girar sem parar.
 public partial class RemoteWindow
 {
     private bool _game;
-    // O computador remoto está com o cursor escondido (jogo). Quem sai do modo à mão só volta quando o cursor reaparecer.
+    // O computador remoto estÃ¡ com o cursor escondido (jogo). Quem sai do modo Ã  mÃ£o sÃ³ volta quando o cursor reaparecer.
     private bool _hostHidden, _declined;
 
     private void ListenGame(RemoteConnection connection) => connection.GameCursorReceived += hidden => Dispatcher.BeginInvoke(() =>
@@ -21,10 +21,13 @@ public partial class RemoteWindow
 
     private void InitializeGameMode()
     {
-        GameButton.Click += (_, _) => SetGameMode(GameButton.IsChecked == true);
         Deactivated += (_, _) => SetGameMode(false, true);
         Activated += (_, _) => { if (_hostHidden && !_declined) SetGameMode(true, true); };
-        Closed += (_, _) => SetGameMode(false);
+        Closed += (_, _) => SetGameMode(false, true);
+        // Rede de segurança: se a janela deixar de ser a ativa por qualquer motivo, o mouse volta.
+        var guard = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        guard.Tick += (_, _) => { if (_game && !IsActive) SetGameMode(false, true); };
+        guard.Start();
     }
 
     private void SetGameMode(bool on, bool automatic = false)
@@ -32,9 +35,8 @@ public partial class RemoteWindow
         if (on == _game) return;
         if (!on && !automatic) _declined = true;
         if (on && !automatic) _declined = false;
-        if (on && (_connection is null || Surface.ActualWidth < 2)) { GameButton.IsChecked = false; return; }
+        if (on && (_connection is null || Surface.ActualWidth < 2)) return;
         _game = on;
-        GameButton.IsChecked = on;
         foreach (var button in _buttons) SendButton(button, false, _last);
         _buttons.Clear();
         _connection?.Send(Msg.MouseMode, [(byte)(on ? 1 : 0)]);
@@ -44,7 +46,7 @@ public partial class RemoteWindow
             Surface.CaptureMouse();
             Confine();
             Recenter();
-            if (!automatic) ShowTransfer(Loc.T("Modo jogo ligado. Ctrl+Alt+G para sair."), 100, "");
+            ShowTransfer(Loc.T("Modo jogo ligado. Ctrl+Alt+G para sair."), 100, "");
         }
         else
         {

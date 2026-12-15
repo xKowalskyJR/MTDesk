@@ -203,10 +203,10 @@ public partial class RemoteWindow : Window
             message.message is not (WM_KEYDOWN or WM_KEYUP or WM_SYSKEYDOWN or WM_SYSKEYUP)) return;
 
         long l = message.lParam.ToInt64();
-        if (message.message is WM_KEYDOWN or WM_SYSKEYDOWN && message.wParam.ToInt64() == 0x47
+        if (_game && message.message is WM_KEYDOWN or WM_SYSKEYDOWN && message.wParam.ToInt64() == 0x47
             && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Alt))
         {
-            SetGameMode(!_game);
+            SetGameMode(false);
             handled = true;
             return;
         }
