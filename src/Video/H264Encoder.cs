@@ -168,19 +168,24 @@ public sealed class H264Encoder : IDisposable
     private byte[]? EncodeAsync()
     {
         var clock = Stopwatch.StartNew();
-        while (_needInput == 0 && clock.ElapsedMilliseconds < 250) Pump();
+        while (_needInput == 0 && clock.ElapsedMilliseconds < 250) Pump(clock);
         if (_needInput == 0) return Take();
         Mf.Check(Mf.Method<Mf.ProcessInputCall>(_transform, 24)(_transform, 0, _inputSample, 0));
         _needInput--;
-        while (_ready.Count == 0 && clock.ElapsedMilliseconds < 250) Pump();
+        while (_ready.Count == 0 && clock.ElapsedMilliseconds < 250) Pump(clock);
         return Take();
     }
 
     // Trata os avisos do codificador assíncrono: pede mais imagem ou entrega o que ficou pronto.
-    private void Pump()
+    // Nos primeiros milissegundos fica checando sem dormir: um Sleep(1) custa 1 a 2 ms em cada quadro.
+    private void Pump(Stopwatch clock)
     {
         int result = Mf.Method<Mf.GetEventCall>(_events, 3)(_events, 1, out var mediaEvent);
-        if (result == Mf.NoEvents) { Thread.Sleep(1); return; }
+        if (result == Mf.NoEvents)
+        {
+            if (clock.ElapsedMilliseconds < 8) Thread.SpinWait(200); else Thread.Sleep(1);
+            return;
+        }
         Mf.Check(result);
         try
         {

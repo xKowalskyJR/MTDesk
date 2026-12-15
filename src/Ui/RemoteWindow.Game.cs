@@ -35,6 +35,7 @@ public partial class RemoteWindow
 
     private void InitializeGameMode()
     {
+        GameButton.Click += (_, _) => { SetGameMode(!_game); ReleaseAll(); };
         Deactivated += (_, _) => SetGameMode(false, true);
         Activated += (_, _) => { if (_hostHidden && !_declined) SetGameMode(true, true); };
         Closed += (_, _) => SetGameMode(false, true);
@@ -51,7 +52,7 @@ public partial class RemoteWindow
         if (on && !automatic) _declined = false;
         if (on && (_connection is null || Surface.ActualWidth < 2)) return;
         _game = on;
-        GameBadge.Visibility = on ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
+        GameDot.Fill = on ? System.Windows.Media.Brushes.LimeGreen : System.Windows.Media.Brushes.Gray;
         foreach (var button in _buttons) SendButton(button, false, _last);
         _buttons.Clear();
         _connection?.Send(Msg.MouseMode, [(byte)(on ? 1 : 0)]);

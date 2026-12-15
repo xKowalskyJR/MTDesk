@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
@@ -75,6 +75,10 @@ public partial class RemoteWindow
         _connection?.Send(Msg.VideoMode, [(byte)(wanted ? 1 : 0)]);
     }
 
+    private sealed record Decoded(byte[] Image, int Width, int Height);
+
+    private Decoded? _latest;
+
     private void OnVideo(byte[] data)
     {
         int width = BitConverter.ToUInt16(data, 0), height = BitConverter.ToUInt16(data, 2);
@@ -119,8 +123,13 @@ public partial class RemoteWindow
             return;
         }
         _decodeFailures = 0;
+        // Confirma já: o outro PC manda o próximo quadro enquanto este é desenhado. Se a tela atrasar, só o mais novo é desenhado.
+        _connection?.Send(Msg.FrameAck);
+        if (Interlocked.Exchange(ref _latest, new Decoded(image, width, height)) is not null) return;
         Dispatcher.BeginInvoke(DispatcherPriority.Render, () =>
         {
+            if (Interlocked.Exchange(ref _latest, null) is not { } frame) return;
+            var (image, width, height) = (frame.Image, frame.Width, frame.Height);
             if (_canvas is null || _canvas.PixelWidth != width || _canvas.PixelHeight != height)
             {
                 _canvas = new WriteableBitmap(width, height, 96, 96, PixelFormats.Bgr32, null);
@@ -128,7 +137,6 @@ public partial class RemoteWindow
                 Waiting.Visibility = Visibility.Collapsed;
             }
             _canvas.WritePixels(new Int32Rect(0, 0, width, height), image, width * 4, 0);
-            _connection?.Send(Msg.FrameAck);
         });
     }
 }

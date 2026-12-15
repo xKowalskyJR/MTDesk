@@ -68,6 +68,13 @@
                             <Ellipse x:Name="PrivacyDot" Width="8" Height="8" Fill="Gray" Margin="7,1,0,0" />
                         </StackPanel>
                     </Button>
+                    <Button x:Name="GameButton" ToolTip="{ui:Tr 'Ctrl+Alt+G liga ou desliga o modo jogo.'}" Style="{StaticResource BarButton}" Focusable="False">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Glyph}" Text="&#xE7FC;" Margin="0,0,7,0" />
+                            <TextBlock Text="{ui:Tr 'Modo Jogo'}" Tag="label" />
+                            <Ellipse x:Name="GameDot" Width="8" Height="8" Fill="Gray" Margin="7,1,0,0" />
+                        </StackPanel>
+                    </Button>
                     <Button x:Name="ShotButton" ToolTip="{ui:Tr 'Salva uma imagem da tela remota na pasta Imagens.'}" Style="{StaticResource BarButton}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE722;" Margin="0,0,7,0" />
@@ -80,11 +87,6 @@
                             <TextBlock Text="{ui:Tr 'Enviar arquivo'}" Tag="label" />
                         </StackPanel>
                     </Button>
-                </StackPanel>
-                <StackPanel x:Name="GameBadge" DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center"
-                            Margin="10,0,0,0" Visibility="Collapsed" ToolTip="{ui:Tr 'Ctrl+Alt+G liga ou desliga o modo jogo.'}">
-                    <Ellipse Width="8" Height="8" Fill="LimeGreen" Margin="0,1,7,0" />
-                    <TextBlock Text="{ui:Tr 'Modo Jogo'}" Foreground="{DynamicResource Muted}" />
                 </StackPanel>
             </DockPanel>
         </Border>
