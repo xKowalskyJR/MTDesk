@@ -11,7 +11,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <NoWarn>$(NoWarn);WFO0003;WFAC010</NoWarn>
     <ApplicationIcon>assets\app.ico</ApplicationIcon>
-    <Version>1.7.24</Version>
+    <Version>1.7.25</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
@@ -51,7 +51,7 @@
       <PrivacyWindow>$(IntermediateOutputPath)MTDeskTela.exe</PrivacyWindow>
     </PropertyGroup>
     <MakeDir Directories="$(IntermediateOutputPath)" />
-    <Exec Command="&quot;$(FrameworkCompiler)&quot; /nologo /codepage:65001 /target:winexe /win32manifest:helper\app.manifest /out:&quot;$(PrivacyWindow)&quot; /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll helper\Tela.cs" />
+    <Exec Command="&quot;$(FrameworkCompiler)&quot; /nologo /codepage:65001 /target:winexe /win32manifest:helper\app.manifest /out:&quot;$(PrivacyWindow)&quot; /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll helper\Tela.cs" />
     <ItemGroup>
       <EmbeddedResource Include="$(PrivacyWindow)" LogicalName="MTDeskTela.exe" />
     </ItemGroup>

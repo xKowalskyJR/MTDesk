@@ -246,7 +246,8 @@ public sealed class HostServer : IDisposable
             if (Wallpaper.Load() is { } picture) TrySend(Msg.Wallpaper, picture);
         });
 
-        var cover = new SessionPrivacy(state => TrySend(Msg.Privacy, [(byte)state]), text => Log?.Invoke(text));
+        var cover = new SessionPrivacy(state => TrySend(Msg.Privacy, [(byte)state]), text => Log?.Invoke(text),
+            typed => CryptographicOperations.FixedTimeEquals(Protocol.DeriveKey(typed, _salt), _key));
         if (Privacy) cover.Show();
         else Send(Msg.Privacy, [(byte)PrivacyState.Off]);
 

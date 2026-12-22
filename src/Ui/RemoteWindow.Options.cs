@@ -307,6 +307,9 @@ public partial class RemoteWindow
 
     private void ShowPrivacy(PrivacyState state)
     {
+        // Alguém diante do outro computador digitou a senha e desligou a tela preta.
+        bool unlocked = state == PrivacyState.Unlocked;
+        if (unlocked) state = PrivacyState.Off;
         _privacy = state;
         PrivacyDot.Fill = state switch
         {
@@ -314,6 +317,7 @@ public partial class RemoteWindow
             PrivacyState.Failed => Brushes.OrangeRed,
             _ => Brushes.Gray,
         };
+
         if (state == PrivacyState.Active) _features |= HostFeatures.PrivacyInstalled;
         else if (state == PrivacyState.Off) _features &= ~HostFeatures.PrivacyInstalled;
         PrivacyButton.IsEnabled = _features.HasFlag(HostFeatures.PrivacyAllowed);
@@ -321,12 +325,30 @@ public partial class RemoteWindow
         {
             PrivacyState.Active => Loc.T("Tela preta ativa no computador remoto"),
             PrivacyState.Failed => Loc.T("A tela preta falhou: a tela remota está visível"),
-            _ => _bannerShown ? Loc.T("Tela preta desligada") : null,
+            _ => unlocked ? Loc.T("Tela preta desativada por quem está diante do computador remoto")
+                : _bannerShown ? Loc.T("Tela preta desligada") : null,
         });
+        if (unlocked)
+        {
+            System.Media.SystemSounds.Exclamation.Play();
+            FlashWindow();
+        }
         if (state == PrivacyState.Failed)
             Dialog.Warn(this, Loc.T("Tela preta inativa"),
                 Loc.T("A tela do computador remoto está visível para quem estiver diante dele."));
     }
+
+    private void FlashWindow()
+    {
+        var info = new FlashInfo { Size = (uint)System.Runtime.InteropServices.Marshal.SizeOf<FlashInfo>(),
+            Window = new System.Windows.Interop.WindowInteropHelper(this).Handle, Flags = 3 | 12, Count = 5 };
+        FlashWindowEx(ref info);
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct FlashInfo { public uint Size; public IntPtr Window; public uint Flags; public uint Count; public uint Timeout; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FlashInfo info);
 
     private void SaveOptions()
     {

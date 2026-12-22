@@ -51,7 +51,7 @@ public enum Msg : byte
 }
 
 // Estado da tela preta, avisado a quem está controlando.
-public enum PrivacyState : byte { Off = 0, Active = 1, Failed = 2 }
+public enum PrivacyState : byte { Off = 0, Active = 1, Failed = 2, Unlocked = 3 }
 
 // O que o computador controlado aceita. Quem controla só usa o que foi anunciado.
 [Flags]
